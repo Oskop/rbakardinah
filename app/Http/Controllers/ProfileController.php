@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\SystemSetting;
+use App\Services\Notifications\UserNotificationSettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,10 +16,20 @@ class ProfileController extends Controller
     /**
      * Display the user's profile form.
      */
-    public function edit(Request $request): View
+    public function edit(Request $request, UserNotificationSettingsService $notificationSettingsService): View
     {
+        $user = $request->user()->load(['notificationRecipients', 'notificationPreferences']);
+
         return view('profile.edit', [
-            'user' => $request->user(),
+            'user' => $user,
+            'notificationEvents' => $notificationSettingsService->getManageableEventsForUser($user),
+            'userRecipients' => $user->notificationRecipients,
+            'enabledEventIds' => $user->notificationPreferences
+                ->where('is_enabled', true)
+                ->pluck('notification_event_id')
+                ->all(),
+            'allowNotificationSelfService' => SystemSetting::isUserNotificationSelfServiceAllowed(),
+            'globalNotificationsEnabled' => SystemSetting::isExternalNotificationsEnabled(),
         ]);
     }
 

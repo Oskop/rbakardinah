@@ -8,6 +8,7 @@ use App\Models\RkbmdHistory;
 use App\Models\RkbmdItem;
 use App\Models\RkbmdSubmission;
 use App\Models\User;
+use App\Services\Notifications\NotificationDispatcher;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -284,6 +285,10 @@ class RkbmdController extends Controller
             return $sub;
         });
 
+        app(NotificationDispatcher::class)->dispatch('rkbmd.submitted', $submission, [
+            'actor' => $user,
+        ]);
+
         return redirect()->route('operator.rkbmd.show', $submission)
             ->with('success', "Permohonan RKBMD ({$submission->nomor_permohonan}) berhasil diajukan.");
     }
@@ -410,6 +415,11 @@ class RkbmdController extends Controller
             ]);
         });
 
+        app(NotificationDispatcher::class)->dispatch('rkbmd.replied', $rkbmd, [
+            'actor' => $user,
+            'reply_notes' => $request->reply_notes,
+        ]);
+
         return redirect()->route('operator.rkbmd.show', $rkbmd)
             ->with('success', "Permohonan RKBMD telah berhasil dibalas dengan status: {$request->status}.");
     }
@@ -451,6 +461,11 @@ class RkbmdController extends Controller
                 'updated_by' => $user->id,
             ]);
         });
+
+        app(NotificationDispatcher::class)->dispatch('rkbmd.reply_updated', $rkbmd, [
+            'actor' => $user,
+            'reply_notes' => $request->reply_notes,
+        ]);
 
         return redirect()->route('operator.rkbmd.show', $rkbmd)
             ->with('success', "Balasan permohonan RKBMD ({$rkbmd->nomor_permohonan}) berhasil diperbarui.");
@@ -510,6 +525,11 @@ class RkbmdController extends Controller
                 'updated_by' => $user->id,
             ]);
         });
+
+        app(NotificationDispatcher::class)->dispatch('rkbmd.forwarded', $rkbmd, [
+            'actor' => $user,
+            'forward_reason' => $request->forward_reason,
+        ]);
 
         return redirect()->route('operator.rkbmd.show', $rkbmd)
             ->with('success', "Permohonan RKBMD telah berhasil dialihkan ke operator {$newTarget->name}.");

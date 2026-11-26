@@ -54,6 +54,23 @@ Route::middleware(['auth', 'role:Administrator'])->prefix('admin')->name('admin.
     Route::get('settings', [\App\Http\Controllers\Admin\SystemSettingController::class, 'index'])->name('settings.index');
     Route::post('settings', [\App\Http\Controllers\Admin\SystemSettingController::class, 'update'])->name('settings.update');
 
+    // Notification Gateway, Events, User Preferences & Delivery Logs Routes
+    Route::prefix('notifications')->name('notifications.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\NotificationManagementController::class, 'index'])->name('index');
+        Route::post('/settings', [\App\Http\Controllers\Admin\NotificationManagementController::class, 'updateSettings'])->name('settings.update');
+        Route::post('/test-send', [\App\Http\Controllers\Admin\NotificationManagementController::class, 'sendTest'])->name('test-send');
+        Route::post('/events/{event}/toggle', [\App\Http\Controllers\Admin\NotificationManagementController::class, 'toggleEvent'])->name('events.toggle');
+        Route::put('/events/{event}', [\App\Http\Controllers\Admin\NotificationManagementController::class, 'updateEventTemplate'])->name('events.update');
+        Route::get('/users/{user}', [\App\Http\Controllers\Admin\NotificationManagementController::class, 'editUser'])->name('users.edit');
+        Route::put('/users/{user}/preferences', [\App\Http\Controllers\Admin\NotificationManagementController::class, 'updateUserPreferences'])->name('users.preferences.update');
+        Route::post('/users/{user}/recipients', [\App\Http\Controllers\Admin\NotificationManagementController::class, 'storeUserRecipient'])->name('users.recipients.store');
+        Route::post('/users/{user}/recipients/{recipient}/toggle', [\App\Http\Controllers\Admin\NotificationManagementController::class, 'toggleUserRecipient'])->name('users.recipients.toggle');
+        Route::post('/users/{user}/recipients/{recipient}/primary', [\App\Http\Controllers\Admin\NotificationManagementController::class, 'setPrimaryUserRecipient'])->name('users.recipients.primary');
+        Route::delete('/users/{user}/recipients/{recipient}', [\App\Http\Controllers\Admin\NotificationManagementController::class, 'destroyUserRecipient'])->name('users.recipients.destroy');
+        Route::get('/logs/{notificationLog}', [\App\Http\Controllers\Admin\NotificationManagementController::class, 'showLog'])->name('logs.show');
+        Route::post('/logs/{notificationLog}/retry', [\App\Http\Controllers\Admin\NotificationManagementController::class, 'retryLog'])->name('logs.retry');
+    });
+
     // Announcements Management Routes
     Route::post('announcements/{announcement}/toggle-active', [\App\Http\Controllers\Admin\AnnouncementController::class, 'toggleActive'])->name('announcements.toggle-active');
     Route::post('announcements/{announcement}/force-end', [\App\Http\Controllers\Admin\AnnouncementController::class, 'forceEnd'])->name('announcements.force-end');
@@ -174,6 +191,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/reports', [\App\Http\Controllers\ReportController::class, 'index'])->name('reports.index');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+
+    // Preferensi Notifikasi Pribadi (Self-Service per User)
+    Route::prefix('profile/notifications')->name('profile.notifications.')->group(function () {
+        Route::put('/preferences', [\App\Http\Controllers\NotificationPreferenceController::class, 'updatePreferences'])->name('preferences.update');
+        Route::post('/recipients', [\App\Http\Controllers\NotificationPreferenceController::class, 'storeRecipient'])->name('recipients.store');
+        Route::post('/recipients/{recipient}/toggle', [\App\Http\Controllers\NotificationPreferenceController::class, 'toggleRecipient'])->name('recipients.toggle');
+        Route::post('/recipients/{recipient}/primary', [\App\Http\Controllers\NotificationPreferenceController::class, 'setPrimaryRecipient'])->name('recipients.primary');
+        Route::delete('/recipients/{recipient}', [\App\Http\Controllers\NotificationPreferenceController::class, 'destroyRecipient'])->name('recipients.destroy');
+    });
 });
 
 Route::get('/storage/{path}', function (string $path) {

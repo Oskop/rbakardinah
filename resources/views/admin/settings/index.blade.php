@@ -11,6 +11,10 @@
                 </p>
             </div>
             <div class="flex items-center gap-2">
+                <a href="{{ route('admin.notifications.index') }}"
+                    class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white rounded-xl font-semibold text-xs uppercase tracking-widest hover:bg-indigo-700 transition shadow-sm">
+                    🔔 Manajemen Notifikasi
+                </a>
                 <a href="{{ route('admin.headers.index') }}"
                     class="inline-flex items-center px-4 py-2 bg-white border border-gray-300 rounded-xl font-semibold text-xs text-gray-700 uppercase tracking-widest hover:bg-gray-50 transition shadow-sm">
                     📋 Daftar RBA

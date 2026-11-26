@@ -80,6 +80,10 @@ class UserController extends Controller
      */
     public function edit(User $user)
     {
+        $user->loadCount([
+            'notificationRecipients as active_recipients_count' => fn($q) => $q->where('is_active', true),
+            'notificationPreferences as active_notification_events_count' => fn($q) => $q->where('is_enabled', true),
+        ]);
         $units = Unit::with('subUnits')->orderBy('name')->get();
         $subUnits = SubUnit::where('is_active', true)->orderBy('name')->get();
         $roles = ['Administrator', 'Supervisor', 'Operator'];

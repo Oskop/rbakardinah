@@ -178,6 +178,28 @@
                     </form>
                 </div>
             </div>
+
+            <div class="mt-6 bg-white overflow-hidden shadow-sm sm:rounded-lg">
+                <div class="p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div>
+                        <h3 class="text-base font-bold text-gray-900">🔔 Konfigurasi Notifikasi Eksternal (WhatsApp)</h3>
+                        <p class="text-xs text-gray-500 mt-1">
+                            Status akun:
+                            @if ($user->notifications_enabled)
+                                <span class="font-semibold text-emerald-700">Aktif</span>
+                            @else
+                                <span class="font-semibold text-gray-600">Nonaktif (Default)</span>
+                            @endif
+                            • Tujuan aktif: <span class="font-semibold text-gray-800">{{ $user->active_recipients_count ?? 0 }}</span>
+                            • Langganan event aktif: <span class="font-semibold text-gray-800">{{ $user->active_notification_events_count ?? 0 }}</span>
+                        </p>
+                    </div>
+                    <a href="{{ route('admin.notifications.users.edit', $user) }}"
+                        class="inline-flex items-center px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-sm transition">
+                        Kelola Nomor &amp; Event Notifikasi →
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
 

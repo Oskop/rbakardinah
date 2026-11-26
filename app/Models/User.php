@@ -20,6 +20,7 @@ class User extends Authenticatable
      */
     protected $attributes = [
         'is_active' => true,
+        'notifications_enabled' => false,
     ];
 
     /**
@@ -42,6 +43,7 @@ class User extends Authenticatable
         'menu_permissions',
         'jabatan',
         'is_active',
+        'notifications_enabled',
     ];
 
     /**
@@ -78,6 +80,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
             'can_propose' => 'boolean',
+            'notifications_enabled' => 'boolean',
             'menu_permissions' => 'array',
             'simrs_metadata' => 'array',
         ];
@@ -185,6 +188,54 @@ class User extends Authenticatable
         return array_filter(self::DELEGATABLE_MENUS, function ($key) use ($permissions) {
             return in_array($key, $permissions, true);
         }, ARRAY_FILTER_USE_KEY);
+    }
+
+    /**
+     * Relasi seluruh tujuan penerima notifikasi eksternal milik user (bisa > 1 tujuan).
+     */
+    public function notificationRecipients()
+    {
+        return $this->hasMany(UserNotificationRecipient::class)->orderByDesc('is_primary')->orderBy('id');
+    }
+
+    /**
+     * Relasi tujuan penerima notifikasi yang aktif saja.
+     */
+    public function activeNotificationRecipients()
+    {
+        return $this->notificationRecipients()->where('is_active', true);
+    }
+
+    /**
+     * Relasi daftar preferensi langganan event notifikasi user.
+     */
+    public function notificationPreferences()
+    {
+        return $this->hasMany(UserNotificationPreference::class);
+    }
+
+    /**
+     * Periksa apakah user aktif mengaktifkan event notifikasi tertentu pada channel tertentu.
+     */
+    public function hasNotificationEventEnabled(int $eventId, string $channel = 'whatsapp'): bool
+    {
+        if (!$this->is_active || !$this->notifications_enabled) {
+            return false;
+        }
+
+        if ($this->relationLoaded('notificationPreferences')) {
+            return $this->notificationPreferences->contains(function (UserNotificationPreference $pref) use ($eventId, $channel) {
+                return $pref->notification_event_id === $eventId
+                    && $pref->channel === $channel
+                    && (bool) $pref->is_enabled;
+            });
+        }
+
+        return $this->notificationPreferences()
+            ->where('notification_event_id', $eventId)
+            ->where('channel', $channel)
+            ->where('is_enabled', true)
+            ->exists();
     }
 }
 

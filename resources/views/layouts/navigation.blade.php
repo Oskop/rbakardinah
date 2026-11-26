@@ -155,6 +155,9 @@
                                 <x-dropdown-link :href="route('admin.settings.index')">
                                     ⚙️ {{ __('Pengaturan Sistem') }}
                                 </x-dropdown-link>
+                                <x-dropdown-link :href="route('admin.notifications.index')">
+                                    🔔 {{ __('Notifikasi') }}
+                                </x-dropdown-link>
                             @endif
 
                             <!-- Authentication -->
@@ -319,6 +322,9 @@
                     @if(Auth::user()->role === 'Administrator')
                         <x-responsive-nav-link :href="route('admin.settings.index')">
                             ⚙️ {{ __('Pengaturan Sistem') }}
+                        </x-responsive-nav-link>
+                        <x-responsive-nav-link :href="route('admin.notifications.index')" :active="request()->routeIs('admin.notifications.*')">
+                            🔔 {{ __('Notifikasi') }}
                         </x-responsive-nav-link>
                     @endif
 
