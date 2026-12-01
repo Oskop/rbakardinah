@@ -181,6 +181,40 @@ Route::middleware(['auth', 'role:Operator,Supervisor,Administrator'])->group(fun
     // Alias backward compatibility untuk operator.rkbmd.index dan operator.rkbmd.show
     Route::get('operator/rkbmd', [\App\Http\Controllers\Operator\RkbmdController::class, 'index'])->name('operator.rkbmd.index');
     Route::get('operator/rkbmd/{rkbmd}', [\App\Http\Controllers\Operator\RkbmdController::class, 'show'])->name('operator.rkbmd.show');
+
+    // Manajemen Risiko Sub Unit (Operator berizin khusus input; Operator non-izin & Supervisor pantau; Administrator penuh)
+    Route::prefix('manajemen-risiko')->name('risk-management.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\RiskManagement\RiskWorksheetController::class, 'index'])->name('index');
+        Route::post('/worksheets', [\App\Http\Controllers\RiskManagement\RiskWorksheetController::class, 'store'])->name('worksheets.store');
+        Route::get('/worksheets/{worksheet}', [\App\Http\Controllers\RiskManagement\RiskWorksheetController::class, 'show'])->name('worksheets.show');
+        Route::put('/worksheets/{worksheet}', [\App\Http\Controllers\RiskManagement\RiskWorksheetController::class, 'update'])->name('worksheets.update');
+        Route::delete('/worksheets/{worksheet}', [\App\Http\Controllers\RiskManagement\RiskWorksheetController::class, 'destroy'])->name('worksheets.destroy');
+        Route::post('/worksheets/{worksheet}/clone', [\App\Http\Controllers\RiskManagement\RiskWorksheetController::class, 'cloneFromPrevious'])->name('worksheets.clone');
+        Route::get('/worksheets/{worksheet}/pdf', [\App\Http\Controllers\RiskManagement\RiskWorksheetController::class, 'exportPdf'])->name('worksheets.pdf');
+        Route::get('/worksheets/{worksheet}/csv', [\App\Http\Controllers\RiskManagement\RiskWorksheetController::class, 'exportCsv'])->name('worksheets.csv');
+
+        Route::post('/worksheets/{worksheet}/jobs', [\App\Http\Controllers\RiskManagement\RiskStructureController::class, 'storeJob'])->name('jobs.store');
+        Route::put('/jobs/{job}', [\App\Http\Controllers\RiskManagement\RiskStructureController::class, 'updateJob'])->name('jobs.update');
+        Route::delete('/jobs/{job}', [\App\Http\Controllers\RiskManagement\RiskStructureController::class, 'destroyJob'])->name('jobs.destroy');
+
+        Route::post('/jobs/{job}/stages', [\App\Http\Controllers\RiskManagement\RiskStructureController::class, 'storeStage'])->name('stages.store');
+        Route::put('/stages/{stage}', [\App\Http\Controllers\RiskManagement\RiskStructureController::class, 'updateStage'])->name('stages.update');
+        Route::delete('/stages/{stage}', [\App\Http\Controllers\RiskManagement\RiskStructureController::class, 'destroyStage'])->name('stages.destroy');
+
+        Route::post('/stages/{stage}/risks', [\App\Http\Controllers\RiskManagement\RiskStructureController::class, 'storeRiskItem'])->name('risks.store');
+        Route::put('/risks/{riskItem}', [\App\Http\Controllers\RiskManagement\RiskStructureController::class, 'updateRiskItem'])->name('risks.update');
+        Route::delete('/risks/{riskItem}', [\App\Http\Controllers\RiskManagement\RiskStructureController::class, 'destroyRiskItem'])->name('risks.destroy');
+
+        Route::get('/risks/{riskItem}', [\App\Http\Controllers\RiskManagement\RiskDetailController::class, 'show'])->name('risks.show');
+        Route::put('/risks/{riskItem}/analysis', [\App\Http\Controllers\RiskManagement\RiskDetailController::class, 'syncAnalysis'])->name('risks.analysis.sync');
+        Route::put('/risks/{riskItem}/controls', [\App\Http\Controllers\RiskManagement\RiskDetailController::class, 'syncControls'])->name('risks.controls.sync');
+        Route::put('/risks/{riskItem}/treatments', [\App\Http\Controllers\RiskManagement\RiskDetailController::class, 'syncTreatments'])->name('risks.treatments.sync');
+        Route::put('/risks/{riskItem}/monitorings', [\App\Http\Controllers\RiskManagement\RiskDetailController::class, 'syncMonitorings'])->name('risks.monitorings.sync');
+
+        Route::post('/risks/{riskItem}/incidents', [\App\Http\Controllers\RiskManagement\RiskDetailController::class, 'storeIncident'])->name('incidents.store');
+        Route::put('/incidents/{incident}', [\App\Http\Controllers\RiskManagement\RiskDetailController::class, 'updateIncident'])->name('incidents.update');
+        Route::delete('/incidents/{incident}', [\App\Http\Controllers\RiskManagement\RiskDetailController::class, 'destroyIncident'])->name('incidents.destroy');
+    });
 });
 
 Route::middleware('auth')->group(function () {

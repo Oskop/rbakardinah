@@ -46,6 +46,7 @@ class UserController extends Controller
             'unit_id' => ['nullable', 'exists:units,id'],
             'sub_unit_id' => ['nullable', 'exists:sub_units,id'],
             'can_propose' => ['nullable', 'boolean'],
+            'can_manage_risk' => ['nullable', 'boolean'],
             'menu_permissions' => ['nullable', 'array'],
             'menu_permissions.*' => ['string', 'in:' . implode(',', array_keys(User::DELEGATABLE_MENUS))],
             'jabatan' => ['nullable', 'string', 'max:255'],
@@ -54,6 +55,10 @@ class UserController extends Controller
         $canPropose = $request->role === 'Operator'
             ? ($request->has('can_propose') ? $request->boolean('can_propose') : true)
             : true;
+
+        $canManageRisk = $request->role === 'Operator'
+            ? $request->boolean('can_manage_risk')
+            : false;
 
         $menuPermissions = $request->role === 'Administrator'
             ? null
@@ -67,6 +72,7 @@ class UserController extends Controller
             'unit_id' => $request->unit_id,
             'sub_unit_id' => $request->sub_unit_id,
             'can_propose' => $canPropose,
+            'can_manage_risk' => $canManageRisk,
             'menu_permissions' => $menuPermissions,
             'jabatan' => $request->jabatan,
             'is_active' => true,
@@ -103,6 +109,7 @@ class UserController extends Controller
             'unit_id' => ['nullable', 'exists:units,id'],
             'sub_unit_id' => ['nullable', 'exists:sub_units,id'],
             'can_propose' => ['nullable', 'boolean'],
+            'can_manage_risk' => ['nullable', 'boolean'],
             'menu_permissions' => ['nullable', 'array'],
             'menu_permissions.*' => ['string', 'in:' . implode(',', array_keys(User::DELEGATABLE_MENUS))],
             'jabatan' => ['nullable', 'string', 'max:255'],
@@ -115,6 +122,7 @@ class UserController extends Controller
             'unit_id' => $request->unit_id,
             'sub_unit_id' => $request->sub_unit_id,
             'can_propose' => $request->role === 'Operator' ? $request->boolean('can_propose') : true,
+            'can_manage_risk' => $request->role === 'Operator' ? $request->boolean('can_manage_risk') : false,
             'menu_permissions' => $request->role === 'Administrator' ? null : ($request->filled('menu_permissions') ? $request->input('menu_permissions') : []),
             'jabatan' => $request->jabatan,
             'is_active' => $request->has('is_active') ? $request->boolean('is_active') : ($user->is_active ?? true),

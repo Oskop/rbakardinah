@@ -153,6 +153,11 @@
                                                             👁️ Viewer
                                                         </span>
                                                     @endif
+                                                    @if($user->can_manage_risk)
+                                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 ml-1" title="Berizin khusus menginput Manajemen Risiko Sub-Unit">
+                                                            🛡️ Risiko
+                                                        </span>
+                                                    @endif
                                                 </div>
                                             @endif
 

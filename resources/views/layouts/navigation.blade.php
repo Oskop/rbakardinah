@@ -70,6 +70,9 @@
                             <x-nav-link :href="route('rkbmd.index')" :active="request()->routeIs('*rkbmd*')">
                                 📦 {{ __('RKBMD') }}
                             </x-nav-link>
+                            <x-nav-link :href="route('risk-management.index')" :active="request()->routeIs('risk-management.*')">
+                                🛡️ {{ __('Manajemen Risiko') }}
+                            </x-nav-link>
                             <x-nav-link :href="route('reports.index')" :active="request()->routeIs('reports.*')">
                                 {{ __('Laporan') }}
                             </x-nav-link>
@@ -90,6 +93,9 @@
                             <x-nav-link :href="route('rkbmd.index')" :active="request()->routeIs('*rkbmd*')">
                                 📦 {{ __('RKBMD') }}
                             </x-nav-link>
+                            <x-nav-link :href="route('risk-management.index')" :active="request()->routeIs('risk-management.*')">
+                                🛡️ {{ __('Manajemen Risiko') }}
+                            </x-nav-link>
                             <x-nav-link :href="route('reports.index')" :active="request()->routeIs('reports.*')">
                                 {{ __('Laporan') }}
                             </x-nav-link>
@@ -106,6 +112,9 @@
                                 :active="request()->routeIs('operator.rkbmd.*')">
                                 📦 {{ __('RKBMD') }}
                             </x-nav-link>
+                            <x-nav-link :href="route('risk-management.index')" :active="request()->routeIs('risk-management.*')">
+                                🛡️ {{ __('Manajemen Risiko') }}
+                            </x-nav-link>
                             <x-nav-link :href="route('reports.index')" :active="request()->routeIs('reports.*')">
                                 {{ __('Laporan') }}
                             </x-nav-link>
@@ -113,6 +122,7 @@
 
                         @if(Auth::user()->role !== 'Administrator' && !empty(Auth::user()->menu_permissions))
                             @foreach(Auth::user()->getDelegatedMenus() as $dKey => $dMenu)
+                                @continue($dKey === 'risk_management_monitor')
                                 <x-nav-link :href="route($dMenu['route'])" :active="request()->routeIs(str_replace('.index', '.*', $dMenu['route']))">
                                     {{ $dMenu['icon'] }} {{ __($dMenu['label']) }}
                                 </x-nav-link>
@@ -252,6 +262,9 @@
                 <x-responsive-nav-link :href="route('rkbmd.index')" :active="request()->routeIs('*rkbmd*')">
                     📦 {{ __('RKBMD') }}
                 </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('risk-management.index')" :active="request()->routeIs('risk-management.*')">
+                    🛡️ {{ __('Manajemen Risiko') }}
+                </x-responsive-nav-link>
                 <x-responsive-nav-link :href="route('reports.index')" :active="request()->routeIs('reports.*')">
                     {{ __('Laporan') }}
                 </x-responsive-nav-link>
@@ -272,6 +285,9 @@
                 <x-responsive-nav-link :href="route('rkbmd.index')" :active="request()->routeIs('*rkbmd*')">
                     📦 {{ __('RKBMD') }}
                 </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('risk-management.index')" :active="request()->routeIs('risk-management.*')">
+                    🛡️ {{ __('Manajemen Risiko') }}
+                </x-responsive-nav-link>
                 <x-responsive-nav-link :href="route('reports.index')" :active="request()->routeIs('reports.*')">
                     {{ __('Laporan') }}
                 </x-responsive-nav-link>
@@ -288,6 +304,9 @@
                     :active="request()->routeIs('operator.rkbmd.*')">
                     📦 {{ __('RKBMD') }}
                 </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('risk-management.index')" :active="request()->routeIs('risk-management.*')">
+                    🛡️ {{ __('Manajemen Risiko') }}
+                </x-responsive-nav-link>
                 <x-responsive-nav-link :href="route('reports.index')" :active="request()->routeIs('reports.*')">
                     {{ __('Laporan') }}
                 </x-responsive-nav-link>
@@ -295,6 +314,7 @@
 
             @if(Auth::user()->role !== 'Administrator' && !empty(Auth::user()->menu_permissions))
                 @foreach(Auth::user()->getDelegatedMenus() as $dKey => $dMenu)
+                    @continue($dKey === 'risk_management_monitor')
                     <x-responsive-nav-link :href="route($dMenu['route'])" :active="request()->routeIs(str_replace('.index', '.*', $dMenu['route']))">
                         {{ $dMenu['icon'] }} {{ __($dMenu['label']) }}
                     </x-responsive-nav-link>

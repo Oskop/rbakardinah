@@ -40,6 +40,7 @@ class User extends Authenticatable
         'unit_id',
         'sub_unit_id',
         'can_propose',
+        'can_manage_risk',
         'menu_permissions',
         'jabatan',
         'is_active',
@@ -55,6 +56,12 @@ class User extends Authenticatable
             'icon' => '📦',
             'route' => 'admin.master-barangs.index',
             'description' => 'Pengelolaan katalog Master Barang Milik Daerah (Permendagri No. 108/2016)',
+        ],
+        'risk_management_monitor' => [
+            'label' => 'Pantau Manajemen Risiko RS',
+            'icon' => '🛡️',
+            'route' => 'risk-management.index',
+            'description' => 'Memantau Kertas Kerja & Log Kejadian Manajemen Risiko lintas seluruh Unit/Sub-Unit RSUD (Read-Only)',
         ],
     ];
 
@@ -80,6 +87,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
             'can_propose' => 'boolean',
+            'can_manage_risk' => 'boolean',
             'notifications_enabled' => 'boolean',
             'menu_permissions' => 'array',
             'simrs_metadata' => 'array',
@@ -160,6 +168,22 @@ class User extends Authenticatable
     public function isProposer(): bool
     {
         return $this->role === 'Operator' && (bool) ($this->can_propose ?? true);
+    }
+
+    /**
+     * Periksa apakah pengguna berizin menginput & mengubah Kertas Kerja Manajemen Risiko.
+     */
+    public function canManageRisk(): bool
+    {
+        if (!$this->is_active) {
+            return false;
+        }
+
+        if ($this->role === 'Administrator') {
+            return true;
+        }
+
+        return $this->role === 'Operator' && (bool) $this->can_manage_risk;
     }
 
     /**

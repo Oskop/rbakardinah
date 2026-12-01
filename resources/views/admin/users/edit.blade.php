@@ -95,6 +95,21 @@
                             <p class="text-xs text-slate-500 mt-1.5 ml-6.5 leading-relaxed">
                                 Centang opsi ini jika pengguna berwenang menginput rincian belanja usulan, mengisi latar belakang, dan mengajukan berkas ke Supervisor. Jika <strong>tidak dicentang</strong>, akun ini berstatus sebagai <strong>Viewer / Peninjau</strong> (hanya dapat melihat data usulan & mencetak laporan sub-unitnya).
                             </p>
+
+                            <div class="mt-4 pt-4 border-t border-slate-200">
+                                <input type="hidden" name="can_manage_risk" value="0">
+                                <label class="inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" name="can_manage_risk" id="can_manage_risk" value="1"
+                                        {{ old('can_manage_risk', $user->can_manage_risk ? '1' : '0') == '1' ? 'checked' : '' }}
+                                        class="rounded border-gray-300 text-emerald-600 shadow-sm focus:ring-emerald-500 w-4 h-4">
+                                    <span class="ml-2.5 text-sm font-bold text-gray-800">
+                                        🛡️ Hak Input Kertas Kerja Manajemen Risiko Sub-Unit
+                                    </span>
+                                </label>
+                                <p class="text-xs text-slate-500 mt-1.5 ml-6.5 leading-relaxed">
+                                    Centang opsi ini bila Operator diberi izin khusus untuk mengisi dan mengubah Pekerjaan, Tahap, Risiko, RTP, dan Log Kejadian pada Sub-Unit miliknya. Jika tidak dicentang, Operator hanya dapat memantau secara <em>Read-Only</em>.
+                                </p>
+                            </div>
                         </div>
 
                         <!-- Delegasi Hak Akses Menu Tambahan -->
