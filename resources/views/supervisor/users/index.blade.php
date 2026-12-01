@@ -46,7 +46,7 @@
                     </button>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
                     <!-- Filter 1: Sub-Unit Kerja -->
                     <div>
                         <label for="filter-sub-unit" class="block text-xs font-bold text-slate-700 mb-1.5">Sub-Unit Kerja</label>
@@ -69,7 +69,10 @@
                         </select>
                     </div>
 
-                    <!-- Filter 3: Status Akun -->
+                    <!-- Filter 3: Hak Akses / Izin Khusus -->
+                    <x-user-permission-filter />
+
+                    <!-- Filter 4: Status Akun -->
                     <div>
                         <label for="filter-status" class="block text-xs font-bold text-slate-700 mb-1.5">Status Akun</label>
                         <select id="filter-status" class="w-full text-xs rounded-xl border-slate-200 bg-slate-50/50 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 py-2.5">
@@ -79,7 +82,7 @@
                         </select>
                     </div>
 
-                    <!-- Filter 4: Tipe Akun / Provider -->
+                    <!-- Filter 5: Tipe Akun / Provider -->
                     <div>
                         <label for="filter-provider" class="block text-xs font-bold text-slate-700 mb-1.5">Tipe Akun (Metode Login)</label>
                         <select id="filter-provider" class="w-full text-xs rounded-xl border-slate-200 bg-slate-50/50 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 py-2.5">
@@ -116,7 +119,12 @@
                             </thead>
                             <tbody class="bg-white divide-y divide-gray-200">
                                 @forelse($users as $user)
-                                    <tr>
+                                    <tr
+                                        data-role="{{ $user->role }}"
+                                        data-pic="{{ $user->isProposer() ? '1' : '0' }}"
+                                        data-risk="{{ $user->role === 'Operator' && $user->can_manage_risk ? '1' : '0' }}"
+                                        data-delegated="{{ $user->role !== 'Administrator' ? implode(',', $user->menu_permissions ?? []) : '' }}"
+                                    >
                                         <!-- Column 0: Nama, Jabatan & NIP -->
                                         <td class="px-6 py-4 whitespace-nowrap">
                                             <div class="text-sm font-semibold text-gray-900">{{ $user->name }}</div>
@@ -151,19 +159,7 @@
                                         <td data-search="{{ $user->role }}" data-filter="{{ $user->role }}" class="px-6 py-4 whitespace-nowrap text-sm">
                                             <span class="px-2.5 py-1 inline-flex text-xs leading-5 font-bold rounded-full 
                                                 {{ $user->role === 'Supervisor' ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-emerald-100 text-emerald-800 border border-emerald-200' }}">{{ $user->role }}</span>
-                                            @if($user->role === 'Operator')
-                                                <div class="mt-1">
-                                                    @if($user->can_propose)
-                                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200" title="Berwenang menginput dan mengusulkan RBA">
-                                                            ✍️ Pengusul (PIC)
-                                                        </span>
-                                                    @else
-                                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-300" title="Hanya dapat melihat usulan dan mencetak laporan">
-                                                            👁️ Viewer
-                                                        </span>
-                                                    @endif
-                                                </div>
-                                            @endif
+                                            <x-user-permission-badges :user="$user" />
                                         </td>
 
                                         <!-- Column 4: Status -->
@@ -233,6 +229,7 @@
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
         <script src="https://cdn.datatables.net/2.0.3/js/dataTables.js"></script>
         <script src="https://cdn.datatables.net/2.0.3/js/dataTables.tailwindcss.js"></script>
+        <x-user-permission-filter-script />
         <script>
             $(document).ready(function() {
                 const escapeRegex = (string) => string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -257,6 +254,8 @@
                         { orderable: false, targets: [6] }
                     ]
                 });
+
+                window.registerUserPermissionFilter('supervisor-users-table', table);
 
                 // Filter 1: Sub-Unit (Column Index 2)
                 $('#filter-sub-unit').on('change', function() {
@@ -286,6 +285,7 @@
                 $('#btn-reset-filters').on('click', function() {
                     $('#filter-sub-unit').val('');
                     $('#filter-role').val('');
+                    $('#filter-permission').val('');
                     $('#filter-status').val('');
                     $('#filter-provider').val('');
 

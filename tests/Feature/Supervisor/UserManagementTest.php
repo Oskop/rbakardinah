@@ -84,4 +84,40 @@ class UserManagementTest extends TestCase
         $response = $this->actingAs($operator)->get(route('supervisor.users.index'));
         $response->assertStatus(403);
     }
+
+    public function test_supervisor_user_management_renders_permission_filter_and_risk_badges()
+    {
+        User::factory()->create([
+            'name' => 'Operator Risiko Unit',
+            'role' => 'Operator',
+            'unit_id' => $this->unit->id,
+            'can_propose' => false,
+            'can_manage_risk' => true,
+            'menu_permissions' => ['master_barangs'],
+        ]);
+
+        User::factory()->create([
+            'name' => 'Operator PIC Unit',
+            'role' => 'Operator',
+            'unit_id' => $this->unit->id,
+            'can_propose' => true,
+            'can_manage_risk' => false,
+        ]);
+
+        $response = $this->actingAs($this->supervisor)->get(route('supervisor.users.index'));
+
+        $response->assertStatus(200);
+        $response->assertSee('id="filter-permission"', false);
+        $response->assertSee('value="pic"', false);
+        $response->assertSee('value="risk_manage"', false);
+        $response->assertSee('value="delegated:master_barangs"', false);
+        $response->assertSee("window.registerUserPermissionFilter('supervisor-users-table', table);", false);
+
+        $response->assertSee('Operator Risiko Unit');
+        $response->assertSee('data-pic="0"', false);
+        $response->assertSee('data-risk="1"', false);
+        $response->assertSee('data-delegated="master_barangs"', false);
+        $response->assertSee('🛡️ Risiko');
+        $response->assertSee('Master Barang BMD');
+    }
 }
