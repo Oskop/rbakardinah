@@ -11,14 +11,27 @@
         .header-title { font-size: 13pt; font-weight: bold; margin: 0 0 4px 0; }
         .meta { font-size: 8.5pt; color: #374151; }
         table.register { width: 100%; border-collapse: collapse; margin-top: 8px; }
+        table.register thead { display: table-header-group; }
+        table.register tfoot { display: table-footer-group; }
+        table.register tbody tr { page-break-inside: avoid; break-inside: avoid; }
         table.register th, table.register td { border: 1px solid #94a3b8; padding: 5px; vertical-align: top; text-align: left; font-size: 7.8pt; }
         table.register th { background-color: #f1f5f9; font-weight: bold; color: #0f172a; }
+        table.register tr.row-job-start td { border-top: 2px solid #475569; }
+        table.register td.cell-group-start { border-bottom: 0 none !important; }
+        table.register td.cell-group-mid { border-top: 0 none !important; border-bottom: 0 none !important; }
+        table.register td.cell-group-end { border-top: 0 none !important; }
         .badge { display: inline-block; padding: 2px 5px; border-radius: 3px; font-weight: bold; font-size: 7.2pt; }
         .list-item { margin-bottom: 3px; }
-        @media print {
-            .no-print { display: none; }
+        @if (!$isPdfRender)
             @page { size: A4 landscape; margin: 10mm; }
-        }
+            @media print {
+                body { padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                .no-print { display: none; }
+                table.register thead { display: table-header-group; }
+                table.register tfoot { display: table-footer-group; }
+                table.register tbody tr { page-break-inside: avoid; break-inside: avoid; }
+            }
+        @endif
     </style>
 </head>
 <body>
@@ -57,12 +70,58 @@
             </tr>
         </thead>
         <tbody>
+            @php
+                $groupCellClass = static function (int $index, int $total): string {
+                    if ($total <= 1) {
+                        return '';
+                    }
+                    if ($index === 0) {
+                        return 'cell-group-start';
+                    }
+                    if ($index === $total - 1) {
+                        return 'cell-group-end';
+                    }
+
+                    return 'cell-group-mid';
+                };
+            @endphp
+
             @forelse ($worksheet->jobs as $job)
+                @php
+                    $jobTotalRows = $job->stages->isEmpty()
+                        ? 1
+                        : $job->stages->sum(fn ($s) => max(1, $s->riskItems->count()));
+                    $jobRowIndex = 0;
+                @endphp
+
                 @forelse ($job->stages as $stage)
+                    @php
+                        $stageTotalRows = max(1, $stage->riskItems->count());
+                        $stageRowIndex = 0;
+                    @endphp
+
                     @forelse ($stage->riskItems as $risk)
-                        <tr>
-                            <td><strong>{{ $job->name }}</strong></td>
-                            <td>{{ $stage->name }}</td>
+                        @php
+                            $jobCellClass = $groupCellClass($jobRowIndex, $jobTotalRows);
+                            $stageCellClass = $groupCellClass($stageRowIndex, $stageTotalRows);
+                            $isJobStart = $jobRowIndex === 0;
+                            $isStageStart = $stageRowIndex === 0;
+                        @endphp
+                        <tr @if ($isJobStart) class="row-job-start" @endif>
+                            <td @if ($jobCellClass !== '') class="{{ $jobCellClass }}" @endif>
+                                @if ($isJobStart)
+                                    <strong>{{ $job->name }}</strong>
+                                @else
+                                    &nbsp;
+                                @endif
+                            </td>
+                            <td @if ($stageCellClass !== '') class="{{ $stageCellClass }}" @endif>
+                                @if ($isStageStart)
+                                    {{ $stage->name }}
+                                @else
+                                    &nbsp;
+                                @endif
+                            </td>
                             <td>
                                 <div>{{ $risk->risk_statement }}</div>
                                 <div style="margin-top:4px;">
@@ -154,15 +213,32 @@
                                 @endforeach
                             </td>
                         </tr>
+                        @php
+                            $jobRowIndex++;
+                            $stageRowIndex++;
+                        @endphp
                     @empty
-                        <tr>
-                            <td><strong>{{ $job->name }}</strong></td>
+                        @php
+                            $jobCellClass = $groupCellClass($jobRowIndex, $jobTotalRows);
+                            $isJobStart = $jobRowIndex === 0;
+                        @endphp
+                        <tr @if ($isJobStart) class="row-job-start" @endif>
+                            <td @if ($jobCellClass !== '') class="{{ $jobCellClass }}" @endif>
+                                @if ($isJobStart)
+                                    <strong>{{ $job->name }}</strong>
+                                @else
+                                    &nbsp;
+                                @endif
+                            </td>
                             <td>{{ $stage->name }}</td>
                             <td colspan="7" style="color:#64748b;">Belum ada risiko pada tahap ini.</td>
                         </tr>
+                        @php
+                            $jobRowIndex++;
+                        @endphp
                     @endforelse
                 @empty
-                    <tr>
+                    <tr class="row-job-start">
                         <td><strong>{{ $job->name }}</strong></td>
                         <td colspan="8" style="color:#64748b;">Belum ada tahap pada pekerjaan ini.</td>
                     </tr>

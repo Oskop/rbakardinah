@@ -265,11 +265,37 @@ class RiskWorksheetHierarchyAndLifecycleTest extends TestCase
             ->assertOk()
             ->assertSee('Server overheat karena AC mati');
 
-        $this->actingAs($this->riskOperator)
-            ->get(route('risk-management.worksheets.pdf', ['worksheet' => $worksheet, 'format' => 'html']))
+        $printResponse = $this->actingAs($this->riskOperator)
+            ->get(route('risk-management.worksheets.pdf', ['worksheet' => $worksheet, 'format' => 'html']));
+        $printResponse
             ->assertOk()
             ->assertSee('Server overheat karena AC mati')
             ->assertSee('https://drive.google.com/file/d/final-report/view');
+
+        $printHtml = (string) $printResponse->getContent();
+        $this->assertStringContainsString('display: table-header-group;', $printHtml);
+        $this->assertStringContainsString('page-break-inside: avoid; break-inside: avoid;', $printHtml);
+        $this->assertStringContainsString('print-color-adjust: exact;', $printHtml);
+
+        $this->assertSame(1, preg_match('/<tbody>(.*?)<\/tbody>/s', $printHtml, $tbodyMatches));
+        $tbodyHtml = $tbodyMatches[1];
+
+        // Tidak ada rowspan di tbody (Pilihan B borderless continuation aman lintas halaman)
+        $this->assertStringNotContainsString('rowspan', $tbodyHtml);
+
+        // Pekerjaan 1 (4 baris: 3 risiko Tahap 1 + 1 baris kosong Tahap 2) tampil tepat 1 kali
+        $this->assertSame(1, substr_count($tbodyHtml, 'Pemeliharaan Server &amp; SIMRS'));
+        // Tahap 1 (3 risiko) tampil tepat 1 kali
+        $this->assertSame(1, substr_count($tbodyHtml, 'Monitoring Suhu &amp; Daya Ruang Server'));
+        // Tahap 2 (kosong) dan Pekerjaan 2 (kosong) masing-masing tampil tepat 1 kali
+        $this->assertSame(1, substr_count($tbodyHtml, 'Backup Database Harian'));
+        $this->assertSame(1, substr_count($tbodyHtml, 'Dukungan Jaringan Ruangan'));
+
+        // Verifikasi kelas border pasangan dan pembatas awal Pekerjaan
+        $this->assertSame(2, substr_count($tbodyHtml, 'class="row-job-start"'));
+        $this->assertSame(2, substr_count($tbodyHtml, 'class="cell-group-start"'));
+        $this->assertSame(3, substr_count($tbodyHtml, 'class="cell-group-mid"'));
+        $this->assertSame(2, substr_count($tbodyHtml, 'class="cell-group-end"'));
 
         $pdfResponse = $this->actingAs($this->riskOperator)
             ->get(route('risk-management.worksheets.pdf', $worksheet));
@@ -277,11 +303,13 @@ class RiskWorksheetHierarchyAndLifecycleTest extends TestCase
         $pdfResponse->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF', (string) $pdfResponse->getContent());
 
+        // CSV tetap datar (flat table) agar mudah di-filter di Excel
         $csvResponse = $this->actingAs($this->riskOperator)
             ->get(route('risk-management.worksheets.csv', $worksheet));
         $csvResponse->assertOk();
         $csvContent = $csvResponse->streamedContent();
-        $this->assertStringContainsString('Pemeliharaan Server & SIMRS', $csvContent);
+        $this->assertSame(4, substr_count($csvContent, 'Pemeliharaan Server & SIMRS'));
+        $this->assertSame(3, substr_count($csvContent, 'Monitoring Suhu & Daya Ruang Server'));
         $this->assertStringContainsString('Server overheat karena AC mati', $csvContent);
         $this->assertStringContainsString('19', $csvContent);
 
@@ -303,5 +331,97 @@ class RiskWorksheetHierarchyAndLifecycleTest extends TestCase
         $this->assertSame(2, $clonedRisk1->impacts()->count());
         $this->assertSame(2, $clonedRisk1->monitorings()->count());
         $this->assertSame(0, $clonedRisk1->incidents()->count());
+    }
+
+    public function test_print_preview_edge_cases_and_multipage_pdf_rendering(): void
+    {
+        $worksheet = RiskWorksheet::create([
+            'unit_id' => $this->unitPDE->id,
+            'sub_unit_id' => $this->subUnitPDE->id,
+            'year' => 2026,
+            'title' => 'Uji Cetak Multi Halaman PDE 2026',
+            'is_active' => true,
+            'created_by' => $this->riskOperator->id,
+            'updated_by' => $this->riskOperator->id,
+        ]);
+
+        // Edge case: Pekerjaan dengan Tahap 1 kosong (0 risiko) diikuti Tahap 2 dengan 2 risiko
+        $edgeJob = RiskJob::create([
+            'risk_worksheet_id' => $worksheet->id,
+            'name' => 'Pekerjaan Uji Tahap Awal Kosong',
+            'order' => 1,
+        ]);
+        RiskStage::create([
+            'risk_job_id' => $edgeJob->id,
+            'name' => 'Tahap Pertama Belum Ada Risiko',
+            'order' => 1,
+        ]);
+        $secondStage = RiskStage::create([
+            'risk_job_id' => $edgeJob->id,
+            'name' => 'Tahap Kedua Dua Risiko',
+            'order' => 2,
+        ]);
+        RiskItem::create([
+            'risk_stage_id' => $secondStage->id,
+            'risk_statement' => 'Risiko A pada tahap kedua',
+            'is_controllable' => true,
+            'order' => 1,
+        ]);
+        RiskItem::create([
+            'risk_stage_id' => $secondStage->id,
+            'risk_statement' => 'Risiko B pada tahap kedua',
+            'is_controllable' => false,
+            'order' => 2,
+        ]);
+
+        // Tambah data banyak baris agar PDF mPDF pasti melampaui 1 halaman
+        for ($j = 2; $j <= 5; $j++) {
+            $job = RiskJob::create([
+                'risk_worksheet_id' => $worksheet->id,
+                'name' => "Pekerjaan Panjang Ke-{$j}",
+                'order' => $j,
+            ]);
+            for ($s = 1; $s <= 2; $s++) {
+                $stage = RiskStage::create([
+                    'risk_job_id' => $job->id,
+                    'name' => "Tahap {$j}.{$s} Operasional Berkelanjutan",
+                    'order' => $s,
+                ]);
+                for ($r = 1; $r <= 3; $r++) {
+                    RiskItem::create([
+                        'risk_stage_id' => $stage->id,
+                        'risk_statement' => "Pernyataan risiko detail {$j}.{$s}.{$r} dengan uraian cukup panjang untuk menguji perpindahan halaman cetak PDF dan pengulangan header tabel.",
+                        'is_controllable' => ($r % 2) === 1,
+                        'order' => $r,
+                    ]);
+                }
+            }
+        }
+
+        $htmlResponse = $this->actingAs($this->riskOperator)
+            ->get(route('risk-management.worksheets.pdf', ['worksheet' => $worksheet, 'format' => 'html']));
+        $htmlResponse->assertOk();
+
+        $html = (string) $htmlResponse->getContent();
+        $this->assertSame(1, preg_match('/<tbody>(.*?)<\/tbody>/s', $html, $matches));
+        $tbody = $matches[1];
+
+        $this->assertStringNotContainsString('rowspan', $tbody);
+        $this->assertSame(1, substr_count($tbody, 'Pekerjaan Uji Tahap Awal Kosong'));
+        $this->assertSame(1, substr_count($tbody, 'Tahap Pertama Belum Ada Risiko'));
+        $this->assertSame(1, substr_count($tbody, 'Tahap Kedua Dua Risiko'));
+        $this->assertSame(1, substr_count($tbody, 'Pekerjaan Panjang Ke-2'));
+        $this->assertSame(1, substr_count($tbody, 'Tahap 2.1 Operasional Berkelanjutan'));
+
+        $pdfResponse = $this->actingAs($this->riskOperator)
+            ->get(route('risk-management.worksheets.pdf', $worksheet));
+        $pdfResponse->assertOk();
+        $pdfResponse->assertHeader('Content-Type', 'application/pdf');
+
+        $pdfBinary = (string) $pdfResponse->getContent();
+        $this->assertStringStartsWith('%PDF', $pdfBinary);
+        $pageCount = preg_match_all('/\/Type\s*\/Page\b/', $pdfBinary);
+        $this->assertGreaterThanOrEqual(2, $pageCount, 'PDF harus merender lebih dari 1 halaman untuk menguji cetak multi-halaman.');
+        $this->assertLessThanOrEqual(10, $pageCount, 'Paginasi PDF harus tetap ringkas dan tidak meledak menjadi satu baris per halaman.');
     }
 }
