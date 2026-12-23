@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->appendToGroup('web', [
             \App\Http\Middleware\CheckUserActive::class,
+            \App\Http\Middleware\VerifySimrsOidcSession::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -39,6 +39,9 @@
             </main>
         </div>
 
+        <!-- SIMRS OIDC Session Expiry Guard (Anti-Hilang Data) -->
+        <x-oidc-session-guard />
+
         <!-- Scripts Stack -->
         @stack('scripts')
     </body>

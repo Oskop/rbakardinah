@@ -43,3 +43,11 @@ Route::middleware('auth')->group(function () {
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');
 });
+
+// Sinkronisasi status sesi OIDC SIMRS & Re-Login Cepat (Anti-Hilang Data saat submit form)
+Route::get('auth/oidc/session-status', [\App\Http\Controllers\Auth\SimrsSsoController::class, 'sessionStatus'])
+    ->name('auth.oidc.session-status');
+
+Route::post('auth/oidc/reauthenticate', [\App\Http\Controllers\Auth\SimrsSsoController::class, 'reauthenticate'])
+    ->middleware('throttle:10,1')
+    ->name('auth.oidc.reauthenticate');

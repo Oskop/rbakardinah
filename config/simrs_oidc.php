@@ -49,4 +49,21 @@ return [
     |
     */
     'default_role' => env('SIMRS_OIDC_DEFAULT_ROLE', 'Operator'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | OIDC Session Synchronization & Expiry Policies
+    |--------------------------------------------------------------------------
+    |
+    | Controls whether SIPAKAR sessions authenticated via SIMRS OIDC track the
+    | upstream OIDC server session expiration, perform automatic token rotation,
+    | and periodically verify active tokens against the UserInfo endpoint.
+    |
+    */
+    'sync_session' => (bool) env('SIMRS_OIDC_SYNC_SESSION', true),
+    'auto_refresh_session' => (bool) env('SIMRS_OIDC_AUTO_REFRESH_SESSION', true),
+    'session_check_interval' => (int) env('SIMRS_OIDC_SESSION_CHECK_INTERVAL', 300),
+    'session_check_timeout' => (int) env('SIMRS_OIDC_SESSION_CHECK_TIMEOUT', 3),
+    'refresh_leeway_seconds' => (int) env('SIMRS_OIDC_REFRESH_LEEWAY', 60),
+    'fail_closed_on_unreachable' => (bool) env('SIMRS_OIDC_FAIL_CLOSED', false),
 ];

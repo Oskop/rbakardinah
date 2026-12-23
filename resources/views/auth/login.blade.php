@@ -2,6 +2,13 @@
     <!-- Session Status -->
     <x-auth-session-status class="mb-4" :status="session('status')" />
 
+    @if (session('error'))
+        <div role="alert" class="mb-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium leading-relaxed flex items-start gap-2.5 shadow-sm">
+            <span class="text-base leading-none mt-0.5 flex-shrink-0">⚠️</span>
+            <div>{{ session('error') }}</div>
+        </div>
+    @endif
+
     @php
         $oidcEnabled = config('simrs_oidc.enabled', true);
         $hasLocalErrors = $errors->has('email') || $errors->has('password');
@@ -82,14 +89,6 @@
                         >
                     </div>
                     <x-input-error :messages="$errors->get('password_simrs')" class="mt-2" />
-                </div>
-
-                <!-- Remember Me -->
-                <div class="flex items-center">
-                    <input id="remember_simrs" type="checkbox" class="w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 transition-all cursor-pointer" name="remember">
-                    <label for="remember_simrs" class="ms-2 text-sm font-medium text-slate-600 cursor-pointer select-none">
-                        Ingat saya di perangkat ini
-                    </label>
                 </div>
 
                 <div>

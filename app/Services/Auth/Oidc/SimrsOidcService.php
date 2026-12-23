@@ -4,6 +4,8 @@ namespace App\Services\Auth\Oidc;
 
 use App\Exceptions\OidcAuthenticationException;
 use App\Models\User;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -107,20 +109,95 @@ class SimrsOidcService
     }
 
     /**
-     * Refresh an expired or near-expiry access token using the refresh token flow.
+     * Verify whether an access token is still active at the SIMRS OIDC UserInfo endpoint.
+     * Distinguishes valid, unauthorized (401/403), and unreachable (timeout/5xx) outcomes.
+     *
+     * @return array{status: 'valid'|'unauthorized'|'unreachable', userinfo: ?array, http_status: ?int}
      */
-    public function refreshToken(?string $refreshToken = null): ?array
+    public function verifyAccessToken(string $accessToken): array
+    {
+        $endpoint = config('simrs_oidc.userinfo_endpoint');
+        $timeout = max(1, (int) config('simrs_oidc.session_check_timeout', 3));
+
+        try {
+            $response = Http::withToken($accessToken)
+                ->timeout($timeout)
+                ->get($endpoint);
+
+            if ($response->successful()) {
+                $data = $response->json();
+
+                return [
+                    'status' => 'valid',
+                    'userinfo' => is_array($data) ? $data : null,
+                    'http_status' => $response->status(),
+                ];
+            }
+
+            if (in_array($response->status(), [401, 403], true)) {
+                Log::warning('SIMRS OIDC Access Token rejected by UserInfo endpoint', [
+                    'status' => $response->status(),
+                ]);
+
+                return [
+                    'status' => 'unauthorized',
+                    'userinfo' => null,
+                    'http_status' => $response->status(),
+                ];
+            }
+
+            Log::warning('SIMRS OIDC UserInfo verification returned unexpected status', [
+                'status' => $response->status(),
+                'body' => $response->body(),
+            ]);
+
+            return [
+                'status' => 'unreachable',
+                'userinfo' => null,
+                'http_status' => $response->status(),
+            ];
+        } catch (Throwable $e) {
+            Log::warning('SIMRS OIDC UserInfo verification unreachable: ' . $e->getMessage(), [
+                'endpoint' => $endpoint,
+            ]);
+
+            return [
+                'status' => 'unreachable',
+                'userinfo' => null,
+                'http_status' => null,
+            ];
+        }
+    }
+
+    /**
+     * Refresh an expired or near-expiry access token with explicit status classification.
+     *
+     * @return array{
+     *     status: 'refreshed'|'expired'|'unreachable',
+     *     token_data: ?array,
+     *     http_status: ?int,
+     *     refresh_token?: ?string,
+     *     expires_in?: int,
+     *     expires_at?: int,
+     *     verified_at?: int
+     * }
+     */
+    public function refreshTokenWithStatus(?string $refreshToken = null, ?int $timeoutSeconds = null): array
     {
         $refreshToken = $refreshToken ?: session('simrs_refresh_token');
 
         if (!$refreshToken) {
-            return null;
+            return [
+                'status' => 'expired',
+                'token_data' => null,
+                'http_status' => null,
+            ];
         }
 
         $endpoint = config('simrs_oidc.token_endpoint');
         $clientId = config('simrs_oidc.client_id');
         $clientSecret = config('simrs_oidc.client_secret');
-        $timeout = config('simrs_oidc.timeout_seconds', 10);
+        $timeout = $timeoutSeconds ?? max(1, (int) config('simrs_oidc.session_check_timeout', 3));
 
         try {
             $response = Http::asForm()
@@ -135,29 +212,177 @@ class SimrsOidcService
             if ($response->successful()) {
                 $tokenData = $response->json();
 
-                if (isset($tokenData['access_token'])) {
+                if (is_array($tokenData) && !empty($tokenData['access_token'])) {
                     $expiresIn = (int) ($tokenData['expires_in'] ?? 900);
+                    $expiresAt = now()->addSeconds($expiresIn)->timestamp;
+                    $verifiedAt = now()->timestamp;
+                    $newRefreshToken = $tokenData['refresh_token'] ?? $refreshToken;
 
                     session([
                         'simrs_access_token' => $tokenData['access_token'],
-                        'simrs_refresh_token' => $tokenData['refresh_token'] ?? $refreshToken,
+                        'simrs_refresh_token' => $newRefreshToken,
                         'simrs_token_expires_in' => $expiresIn,
-                        'simrs_token_expires_at' => now()->addSeconds($expiresIn)->timestamp,
+                        'simrs_token_expires_at' => $expiresAt,
+                        'simrs_last_verified_at' => $verifiedAt,
                     ]);
 
-                    return $tokenData;
+                    return [
+                        'status' => 'refreshed',
+                        'token_data' => $tokenData,
+                        'refresh_token' => $newRefreshToken,
+                        'expires_in' => $expiresIn,
+                        'expires_at' => $expiresAt,
+                        'verified_at' => $verifiedAt,
+                        'http_status' => $response->status(),
+                    ];
                 }
+
+                Log::warning('SIMRS OIDC Refresh Token returned 2xx without access_token', [
+                    'status' => $response->status(),
+                ]);
+
+                return [
+                    'status' => 'unreachable',
+                    'token_data' => null,
+                    'http_status' => $response->status(),
+                ];
             }
 
-            Log::warning('SIMRS OIDC Refresh Token Failed', [
+            if (in_array($response->status(), [400, 401, 403], true)) {
+                Log::warning('SIMRS OIDC Refresh Token Rejected', [
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
+
+                return [
+                    'status' => 'expired',
+                    'token_data' => null,
+                    'http_status' => $response->status(),
+                ];
+            }
+
+            Log::warning('SIMRS OIDC Refresh Token Failed with Server Error', [
                 'status' => $response->status(),
                 'body' => $response->body(),
             ]);
+
+            return [
+                'status' => 'unreachable',
+                'token_data' => null,
+                'http_status' => $response->status(),
+            ];
         } catch (Throwable $e) {
             Log::error('SIMRS OIDC Refresh Token Exception: ' . $e->getMessage());
-        }
 
-        return null;
+            return [
+                'status' => 'unreachable',
+                'token_data' => null,
+                'http_status' => null,
+            ];
+        }
+    }
+
+    /**
+     * Safely rotate the session's refresh token using a per-session cache lock to prevent
+     * false logouts from concurrent requests during OIDC Token Rotation.
+     */
+    public function rotateSessionTokenSafely(string $sessionId, ?string $currentRefreshToken, int $currentExpiresAt): array
+    {
+        $rotatedCacheKey = "simrs_oidc_rotated:{$sessionId}";
+        $lockKey = "simrs_oidc_refresh:{$sessionId}";
+
+        $executeRotation = function () use ($rotatedCacheKey, $currentRefreshToken, $currentExpiresAt): array {
+            $cached = Cache::get($rotatedCacheKey);
+
+            if (is_array($cached) && !empty($cached['access_token'])) {
+                $sameSourceToken = $currentRefreshToken !== null
+                    && ($cached['previous_refresh_token'] ?? null) === $currentRefreshToken;
+                $newerExpiry = (int) ($cached['expires_at'] ?? 0) > $currentExpiresAt;
+
+                if ($sameSourceToken || $newerExpiry) {
+                    session([
+                        'simrs_access_token' => $cached['access_token'],
+                        'simrs_refresh_token' => $cached['refresh_token'] ?? $currentRefreshToken,
+                        'simrs_token_expires_in' => (int) ($cached['expires_in'] ?? 900),
+                        'simrs_token_expires_at' => (int) ($cached['expires_at'] ?? now()->addSeconds(900)->timestamp),
+                        'simrs_last_verified_at' => (int) ($cached['verified_at'] ?? now()->timestamp),
+                    ]);
+
+                    return [
+                        'status' => 'refreshed',
+                        'token_data' => $cached,
+                        'from_cache' => true,
+                        'http_status' => 200,
+                    ];
+                }
+            }
+
+            $result = $this->refreshTokenWithStatus($currentRefreshToken);
+
+            if ($result['status'] === 'refreshed' && is_array($result['token_data'])) {
+                Cache::put($rotatedCacheKey, [
+                    'previous_refresh_token' => $currentRefreshToken,
+                    'access_token' => $result['token_data']['access_token'],
+                    'refresh_token' => $result['refresh_token'] ?? $currentRefreshToken,
+                    'expires_in' => $result['expires_in'] ?? 900,
+                    'expires_at' => $result['expires_at'] ?? now()->addSeconds(900)->timestamp,
+                    'verified_at' => $result['verified_at'] ?? now()->timestamp,
+                ], now()->addSeconds(30));
+            }
+
+            return $result;
+        };
+
+        try {
+            $lock = Cache::lock($lockKey, 10);
+
+            return $lock->block(5, $executeRotation);
+        } catch (LockTimeoutException $e) {
+            Log::warning('SIMRS OIDC refresh lock timeout', [
+                'session_id' => $sessionId,
+                'message' => $e->getMessage(),
+            ]);
+
+            $cached = Cache::get($rotatedCacheKey);
+            if (is_array($cached) && !empty($cached['access_token'])) {
+                session([
+                    'simrs_access_token' => $cached['access_token'],
+                    'simrs_refresh_token' => $cached['refresh_token'] ?? $currentRefreshToken,
+                    'simrs_token_expires_in' => (int) ($cached['expires_in'] ?? 900),
+                    'simrs_token_expires_at' => (int) ($cached['expires_at'] ?? now()->addSeconds(900)->timestamp),
+                    'simrs_last_verified_at' => (int) ($cached['verified_at'] ?? now()->timestamp),
+                ]);
+
+                return [
+                    'status' => 'refreshed',
+                    'token_data' => $cached,
+                    'from_cache' => true,
+                    'http_status' => 200,
+                ];
+            }
+
+            return [
+                'status' => 'unreachable',
+                'token_data' => null,
+                'http_status' => null,
+            ];
+        } catch (Throwable $e) {
+            // Fallback apabila driver cache tidak mendukung lock
+            return $executeRotation();
+        }
+    }
+
+    /**
+     * Refresh an expired or near-expiry access token using the refresh token flow.
+     */
+    public function refreshToken(?string $refreshToken = null): ?array
+    {
+        $result = $this->refreshTokenWithStatus(
+            $refreshToken,
+            (int) config('simrs_oidc.timeout_seconds', 10)
+        );
+
+        return $result['status'] === 'refreshed' ? $result['token_data'] : null;
     }
 
     /**
