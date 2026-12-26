@@ -51,3 +51,13 @@ Route::get('auth/oidc/session-status', [\App\Http\Controllers\Auth\SimrsSsoContr
 Route::post('auth/oidc/reauthenticate', [\App\Http\Controllers\Auth\SimrsSsoController::class, 'reauthenticate'])
     ->middleware('throttle:10,1')
     ->name('auth.oidc.reauthenticate');
+
+// Modul OIDC Baru: Authentik Authorization Code Flow (terpisah dari modul SIMRS OIDC ROPC lama)
+Route::get('auth/authentik/redirect', [\App\Http\Controllers\Auth\AuthentikSsoController::class, 'redirect'])
+    ->name('authentik.redirect');
+
+Route::get('auth/authentik/callback', [\App\Http\Controllers\Auth\AuthentikSsoController::class, 'callback'])
+    ->name('authentik.callback');
+
+Route::get('auth/authentik/session-status', [\App\Http\Controllers\Auth\AuthentikSsoController::class, 'sessionStatus'])
+    ->name('authentik.session-status');

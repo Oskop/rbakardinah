@@ -39,8 +39,9 @@
             </main>
         </div>
 
-        <!-- SIMRS OIDC Session Expiry Guard (Anti-Hilang Data) -->
+        <!-- SIMRS OIDC & Authentik OIDC Session Expiry Guards (Anti-Hilang Data) -->
         <x-oidc-session-guard />
+        <x-authentik-session-guard />
 
         <!-- Scripts Stack -->
         @stack('scripts')

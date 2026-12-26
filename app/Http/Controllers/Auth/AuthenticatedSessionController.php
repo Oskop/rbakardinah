@@ -44,8 +44,10 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
-        // Trigger Single Logout (SLO) at SIMRS OIDC Server if session contains a refresh token
+        // Trigger Single Logout (SLO) at SIMRS OIDC Server if session contains a legacy refresh token
         $refreshToken = $request->session()->get('simrs_refresh_token');
+        $wasAuthentikSession = (bool) $request->session()->get('authentik_oidc_authenticated', false);
+
         if ($refreshToken && config('simrs_oidc.enabled')) {
             app(\App\Services\Auth\Oidc\SimrsOidcService::class)->revokeToken($refreshToken);
         }
@@ -55,6 +57,15 @@ class AuthenticatedSessionController extends Controller
         $request->session()->invalidate();
 
         $request->session()->regenerateToken();
+
+        if (
+            $wasAuthentikSession
+            && config('authentik_oidc.enabled', false)
+            && config('authentik_oidc.slo_enabled', false)
+            && config('authentik_oidc.end_session_url')
+        ) {
+            return redirect()->away((string) config('authentik_oidc.end_session_url'));
+        }
 
         return redirect('/');
     }

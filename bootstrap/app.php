@@ -20,9 +20,14 @@ return Application::configure(basePath: dirname(__DIR__))
             'menu_permission' => \App\Http\Middleware\CheckMenuPermission::class,
         ]);
 
+        $middleware->prependToGroup('web', [
+            \App\Http\Middleware\ForceTrustedProxyHttps::class,
+        ]);
+
         $middleware->appendToGroup('web', [
             \App\Http\Middleware\CheckUserActive::class,
             \App\Http\Middleware\VerifySimrsOidcSession::class,
+            \App\Http\Middleware\VerifyAuthentikOidcSession::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
