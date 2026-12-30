@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div class="flex justify-between items-center">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                {{ __('RBA Submissions') }} - {{ $header->year }} ({{ $header->period->name }})
+                {{ __('Kertas Kerja RBA') }} - {{ $header->year }} ({{ $header->period->name }})
             </h2>
             <div class="flex items-center space-x-3" x-data="{ openPrintModal: false, printType: 'usulan', grouping: 'account', filterScope: 'all', selectedUnits: [], selectedOperators: [], sortBy: 'account_code', sortDir: 'asc' }">
                 <!-- Tombol Cetak Admin -->
