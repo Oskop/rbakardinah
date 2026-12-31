@@ -189,4 +189,58 @@ class SystemSettingTest extends TestCase
             ->assertExitCode(0);
         $this->assertTrue(SystemSetting::isRbaDeletionAllowed());
     }
+
+    public function test_admin_can_toggle_pagu_without_supervisor_validation_setting_from_settings_and_quick_toggle(): void
+    {
+        $this->assertFalse(SystemSetting::isPaguWithoutSupervisorValidationAllowed());
+
+        $settingsPage = $this->actingAs($this->admin)->get(route('admin.settings.index'));
+        $settingsPage->assertOk()
+            ->assertSee('Kebijakan Validasi Supervisor Saat Penetapan Pagu')
+            ->assertSee('MODE KETAT (WAJIB VALIDASI SUPERVISOR)');
+
+        // 1. Aktifkan Mode Fleksibel dari halaman Pengaturan Sistem (tanpa mengubah allow_rba_deletion)
+        $enableResp = $this->actingAs($this->admin)->post(route('admin.settings.update'), [
+            'allow_pagu_without_supervisor_validation' => '1',
+        ]);
+        $enableResp->assertRedirect(route('admin.settings.index'));
+        $enableResp->assertSessionHas('success');
+        $this->assertTrue(SystemSetting::isPaguWithoutSupervisorValidationAllowed());
+        $this->assertFalse(SystemSetting::isRbaDeletionAllowed());
+
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $this->admin->id,
+            'action' => 'updated',
+            'model_type' => SystemSetting::class,
+        ]);
+
+        // 2. Nonaktifkan via quick-toggle dengan redirect_to kembali ke halaman Penetapan Pagu
+        $header = RbaHeader::create([
+            'period_id' => $this->period->id,
+            'admin_id' => $this->admin->id,
+            'year' => 2026,
+            'status_global' => 'Active',
+        ]);
+        $paguPath = route('admin.headers.pagu.index', $header, false);
+
+        $quickToggleResp = $this->actingAs($this->admin)->post(route('admin.settings.update'), [
+            'allow_pagu_without_supervisor_validation' => '0',
+            'redirect_to' => $paguPath,
+        ]);
+        $quickToggleResp->assertRedirect($paguPath);
+        $quickToggleResp->assertSessionHas('success');
+        $this->assertFalse(SystemSetting::isPaguWithoutSupervisorValidationAllowed());
+
+        // 3. Proteksi open redirect: redirect_to eksternal harus jatuh kembali ke admin.settings.index
+        $openRedirectAttempt = $this->actingAs($this->admin)->post(route('admin.settings.update'), [
+            'allow_pagu_without_supervisor_validation' => '1',
+            'redirect_to' => 'https://evil.example.com/phish',
+        ]);
+        $openRedirectAttempt->assertRedirect(route('admin.settings.index'));
+
+        // 4. Non-admin dilarang mengubah pengaturan
+        $this->actingAs($this->operator)->post(route('admin.settings.update'), [
+            'allow_pagu_without_supervisor_validation' => '0',
+        ])->assertForbidden();
+    }
 }

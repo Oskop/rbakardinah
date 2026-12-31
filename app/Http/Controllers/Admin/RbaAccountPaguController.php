@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\RbaHeader;
 use App\Models\AccountCode;
 use App\Models\RbaAccountPagu;
 use App\Models\RbaDetail;
+use App\Models\SystemSetting;
 use Illuminate\Http\Request;
 
 class RbaAccountPaguController extends Controller
@@ -48,6 +50,7 @@ class RbaAccountPaguController extends Controller
             ->groupBy('unit_id');
 
         $unvalidatedGrouped = $unvalidatedDetails->groupBy('account_code_id');
+        $allowPaguWithoutValidation = SystemSetting::isPaguWithoutSupervisorValidationAllowed();
 
         return view('admin.headers.pagu', compact(
             'header', 
@@ -55,7 +58,8 @@ class RbaAccountPaguController extends Controller
             'existingPagus', 
             'requestStats', 
             'unvalidatedGrouped', 
-            'supervisorsByUnit'
+            'supervisorsByUnit',
+            'allowPaguWithoutValidation'
         ));
     }
 
@@ -70,6 +74,8 @@ class RbaAccountPaguController extends Controller
 
             $accountCode = AccountCode::findOrFail($validated['account_code_id']);
 
+            $allowPaguWithoutValidation = SystemSetting::isPaguWithoutSupervisorValidationAllowed();
+
             // Validasi: Cek apakah ada rincian belanja pada rekening ini yang belum divalidasi supervisor
             $unvalidatedDetails = RbaDetail::with(['creator', 'submission.unit'])
                 ->whereHas('submission', function ($query) use ($header) {
@@ -79,7 +85,7 @@ class RbaAccountPaguController extends Controller
                 ->where('is_validated', false)
                 ->get();
 
-            if ($unvalidatedDetails->isNotEmpty()) {
+            if ($unvalidatedDetails->isNotEmpty() && !$allowPaguWithoutValidation) {
                 $unitIds = $unvalidatedDetails->pluck('submission.unit_id')->filter()->unique();
                 $supervisorsByUnit = \App\Models\User::whereIn('unit_id', $unitIds)
                     ->where('role', 'Supervisor')
@@ -128,7 +134,40 @@ class RbaAccountPaguController extends Controller
             );
 
             $formattedNominal = number_format($validated['nominal_pagu'], 0, ',', '.');
-            $successMsg = "Pagu untuk rekening {$accountCode->code} ({$accountCode->name}) berhasil ditetapkan sebesar Rp {$formattedNominal}.";
+            $bypassedUnvalidatedCount = $unvalidatedDetails->count();
+
+            if ($bypassedUnvalidatedCount > 0 && $allowPaguWithoutValidation) {
+                $unvalidatedSummary = $unvalidatedDetails->map(fn ($detail) => [
+                    'detail_id' => $detail->id,
+                    'description' => $detail->description,
+                    'nominal_request' => (float) $detail->nominal_request,
+                    'operator' => $detail->creator?->name ?? 'Operator',
+                    'unit' => $detail->submission?->unit?->name ?? '-',
+                ])->values()->all();
+
+                ActivityLog::create([
+                    'user_id' => auth()->id(),
+                    'user_name' => auth()->user()->name,
+                    'user_role' => auth()->user()->role,
+                    'action' => 'pagu_bypass_validation',
+                    'model_type' => RbaAccountPagu::class,
+                    'model_id' => $pagu->id,
+                    'description' => "Menetapkan Pagu rekening {$accountCode->code} ({$accountCode->name}) sebesar Rp {$formattedNominal} dalam Mode Fleksibel (terdapat {$bypassedUnvalidatedCount} usulan belum divalidasi Supervisor)",
+                    'old_values' => ['unvalidated_details' => $unvalidatedSummary],
+                    'new_values' => [
+                        'rba_header_id' => $header->id,
+                        'account_code_id' => $accountCode->id,
+                        'nominal_pagu' => (float) $pagu->nominal_pagu,
+                        'bypassed_unvalidated_count' => $bypassedUnvalidatedCount,
+                    ],
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                ]);
+
+                $successMsg = "Pagu untuk rekening {$accountCode->code} ({$accountCode->name}) berhasil ditetapkan sebesar Rp {$formattedNominal} (Mode Fleksibel: terdapat {$bypassedUnvalidatedCount} usulan belum divalidasi Supervisor).";
+            } else {
+                $successMsg = "Pagu untuk rekening {$accountCode->code} ({$accountCode->name}) berhasil ditetapkan sebesar Rp {$formattedNominal}.";
+            }
 
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([
@@ -138,6 +177,7 @@ class RbaAccountPaguController extends Controller
                         'account_code_id' => $accountCode->id,
                         'nominal_pagu' => (float)$pagu->nominal_pagu,
                         'nominal_formatted' => $formattedNominal,
+                        'bypassed_unvalidated_count' => $bypassedUnvalidatedCount,
                         'updated_at' => $pagu->updated_at->timezone('Asia/Jakarta')->format('d/m/Y H:i'),
                         'destroy_url' => route('admin.headers.pagu.destroy', [$header, $accountCode]),
                         'stats' => $this->getSummaryStats($header),

@@ -76,6 +76,14 @@ class SystemSetting extends Model
     {
         $setting = self::firstOrNew(['key' => $key]);
 
+        if (!$setting->exists) {
+            $setting->type = is_bool($value)
+                ? 'boolean'
+                : (is_int($value) ? 'integer' : (is_array($value) ? 'json' : 'string'));
+            $setting->group = 'general';
+            $setting->label = ucwords(str_replace('_', ' ', $key));
+        }
+
         $stringValue = is_bool($value) ? ($value ? '1' : '0') : (is_array($value) ? json_encode($value) : (string) $value);
 
         $setting->value = $stringValue;
@@ -101,6 +109,22 @@ class SystemSetting extends Model
 
         // Fallback ke environment variable jika belum ada di database
         return (bool) env('ENABLE_RBA_DELETION', false);
+    }
+
+    /**
+     * Helper spesifik: memeriksa apakah Administrator diizinkan menetapkan Pagu
+     * meskipun masih terdapat rincian usulan Operator yang belum divalidasi Supervisor.
+     * Default: false (Mode Ketat — wajib validasi Supervisor).
+     */
+    public static function isPaguWithoutSupervisorValidationAllowed(): bool
+    {
+        $setting = self::getSafe('allow_pagu_without_supervisor_validation');
+
+        if ($setting !== null) {
+            return (bool) $setting;
+        }
+
+        return (bool) env('ENABLE_PAGU_WITHOUT_SUPERVISOR_VALIDATION', false);
     }
 
     /**

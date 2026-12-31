@@ -28,17 +28,79 @@
         foreach($accountCodes as $code) {
             $isEst = $existingPagus->has($code->id);
             $rec = $isEst ? $existingPagus->get($code->id) : null;
+            $codeStats = $requestStats->get($code->id);
             $initialPagusData[$code->id] = [
                 'isEstablished' => $isEst,
                 'destroyUrl' => route('admin.headers.pagu.destroy', [$header, $code]),
                 'updatedAt' => $isEst && $rec ? $rec->updated_at->timezone('Asia/Jakarta')->format('d/m/Y H:i') : '',
-                'accountName' => $code->code . ' (' . $code->name . ')'
+                'accountName' => $code->code . ' (' . $code->name . ')',
+                'unvalidatedCount' => (int) ($codeStats->unvalidated_count ?? 0),
             ];
         }
     @endphp
 
-    <div class="py-8" x-data="paguManager({{ Js::from($initialPagusData) }})">
+    <div class="py-8" x-data="paguManager({{ Js::from($initialPagusData) }}, {{ $allowPaguWithoutValidation ? 'true' : 'false' }})">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+
+            <!-- Policy Mode Banner & Quick Toggle -->
+            @if ($allowPaguWithoutValidation)
+                <div class="p-4 bg-amber-50 border border-amber-300 rounded-xl shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div class="flex items-start gap-3">
+                        <span class="text-xl leading-none mt-0.5 flex-shrink-0">🔓</span>
+                        <div class="text-xs text-amber-950 leading-relaxed">
+                            <div class="font-bold text-sm text-amber-900 flex items-center gap-2">
+                                <span>Mode Fleksibel Aktif — Penetapan Pagu Tanpa Validasi Supervisor Diizinkan</span>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200 text-amber-900">BYPASS AKTIF</span>
+                            </div>
+                            <p class="mt-0.5 text-amber-800">
+                                Administrator dapat menetapkan Pagu meskipun masih terdapat usulan Operator yang belum divalidasi Supervisor. Setiap penetapan bypass akan meminta konfirmasi singkat dan tercatat di <strong>Audit Trail</strong>.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                        <form action="{{ route('admin.settings.update') }}" method="POST"
+                            onsubmit="return confirm('Kembalikan ke Mode Ketat (wajib validasi Supervisor sebelum menetapkan Pagu)?');">
+                            @csrf
+                            <input type="hidden" name="allow_pagu_without_supervisor_validation" value="0">
+                            <input type="hidden" name="redirect_to" value="{{ route('admin.headers.pagu.index', $header, false) }}">
+                            <button type="submit"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg shadow-sm transition cursor-pointer">
+                                🔒 Kembalikan ke Mode Ketat
+                            </button>
+                        </form>
+                        <a href="{{ route('admin.settings.index') }}"
+                            class="inline-flex items-center px-3 py-2 bg-white hover:bg-amber-100/70 text-amber-900 border border-amber-300 text-xs font-semibold rounded-lg transition">
+                            ⚙️ Pengaturan
+                        </a>
+                    </div>
+                </div>
+            @else
+                <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                    <div class="flex items-start gap-2.5">
+                        <span class="text-lg leading-none mt-0.5 flex-shrink-0">🛡️</span>
+                        <div class="text-xs text-slate-700 leading-relaxed">
+                            <span class="font-bold text-slate-900">Mode Ketat Aktif:</span>
+                            Penetapan Pagu pada suatu rekening mewajibkan seluruh usulan Operator pada rekening tersebut telah divalidasi oleh Supervisor.
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                        <form action="{{ route('admin.settings.update') }}" method="POST"
+                            onsubmit="return confirm('PERHATIAN: Aktifkan Mode Fleksibel agar Administrator dapat menetapkan Pagu meskipun Supervisor belum memvalidasi usulan? Setiap penetapan bypass akan dicatat di Audit Trail.');">
+                            @csrf
+                            <input type="hidden" name="allow_pagu_without_supervisor_validation" value="1">
+                            <input type="hidden" name="redirect_to" value="{{ route('admin.headers.pagu.index', $header, false) }}">
+                            <button type="submit"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg shadow-sm transition cursor-pointer">
+                                🔓 Aktifkan Mode Fleksibel
+                            </button>
+                        </form>
+                        <a href="{{ route('admin.settings.index') }}"
+                            class="inline-flex items-center px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold rounded-lg transition">
+                            ⚙️ Pengaturan
+                        </a>
+                    </div>
+                </div>
+            @endif
 
             @if (session('success'))
                 <div class="p-4 bg-emerald-50 border-l-4 border-emerald-500 rounded-r-lg text-emerald-800 text-sm font-medium flex items-center justify-between shadow-sm">
@@ -281,9 +343,15 @@
                                                 </template>
                                             </div>
                                             @if($hasUnvalidated)
-                                                <div class="text-[10px] text-rose-600 font-medium mt-1">
-                                                    ⚠️ Butuh validasi supervisor sebelum simpan
-                                                </div>
+                                                @if($allowPaguWithoutValidation)
+                                                    <div class="text-[10px] text-amber-700 font-medium mt-1">
+                                                        ℹ️ Mode fleksibel aktif — dapat ditetapkan meski ada {{ $unvalCount }} usulan belum divalidasi
+                                                    </div>
+                                                @else
+                                                    <div class="text-[10px] text-rose-600 font-medium mt-1">
+                                                        ⚠️ Butuh validasi supervisor sebelum simpan
+                                                    </div>
+                                                @endif
                                             @endif
                                         </td>
                                     </tr>
@@ -368,9 +436,10 @@
 
     @push('scripts')
     <script>
-        function paguManager(initialPagus) {
+        function paguManager(initialPagus, allowBypass = false) {
             return {
                 pagus: initialPagus || {},
+                allowBypass: Boolean(allowBypass),
                 searchQuery: '',
                 loadingRows: {},
                 toasts: [],
@@ -410,7 +479,19 @@
                     const form = event.target;
                     const formData = new FormData(form);
                     const actionUrl = form.getAttribute('action');
-                    
+                    const item = this.pagus[accountId];
+
+                    if (this.allowBypass && item && item.unvalidatedCount > 0) {
+                        const nominalVal = Number(formData.get('nominal_pagu') || 0);
+                        const nominalFormatted = isNaN(nominalVal) ? formData.get('nominal_pagu') : nominalVal.toLocaleString('id-ID');
+                        const proceed = confirm(
+                            `PERHATIAN (Mode Fleksibel): Rekening ${item.accountName} masih memiliki ${item.unvalidatedCount} usulan yang belum divalidasi oleh Supervisor.\n\nTetap tetapkan Pagu sebesar Rp ${nominalFormatted}?\n(Tindakan ini akan dicatat di Audit Trail)`
+                        );
+                        if (!proceed) {
+                            return;
+                        }
+                    }
+
                     this.loadingRows[accountId] = true;
 
                     try {

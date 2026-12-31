@@ -137,6 +137,90 @@
                 </div>
             </div>
 
+            <!-- Policy Setting Card: Pagu Establishment Without Supervisor Validation -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="px-6 py-5 border-b border-gray-100 bg-gray-50/50 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl {{ $allowPaguWithoutValidation ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700' }} flex items-center justify-center font-bold text-lg">
+                            💰
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-gray-800 text-lg">Kebijakan Validasi Supervisor Saat Penetapan Pagu</h3>
+                            <p class="text-xs text-gray-500">Kontrol apakah Administrator dapat menetapkan Pagu rekening saat masih ada usulan Operator belum divalidasi Supervisor.</p>
+                        </div>
+                    </div>
+                    <div>
+                        @if($allowPaguWithoutValidation)
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                                MODE FLEKSIBEL (BYPASS VALIDASI AKTIF)
+                            </span>
+                        @else
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                MODE KETAT (WAJIB VALIDASI SUPERVISOR)
+                            </span>
+                        @endif
+                    </div>
+                </div>
+
+                <div class="p-6 md:p-8 space-y-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
+                        <div class="lg:col-span-2 space-y-3">
+                            <h4 class="font-bold text-gray-900 text-base">Deskripsi & Cara Kerja:</h4>
+                            <p class="text-sm text-gray-600 leading-relaxed">
+                                Pengaturan ini memungkinkan Administrator beralih secara bebas antara kebijakan <strong>Mode Ketat (default)</strong> dan kebijakan sementara <strong>Mode Fleksibel</strong> pada menu Penetapan Pagu:
+                            </p>
+                            <ul class="text-sm text-gray-600 space-y-2 list-disc list-inside">
+                                <li><strong>Mode Ketat (Default):</strong> Penetapan Pagu pada suatu rekening ditolak apabila masih ada usulan rincian belanja Operator yang belum divalidasi Supervisor.</li>
+                                <li><strong>Mode Fleksibel (Bypass):</strong> Administrator dapat tetap menetapkan Pagu meski masih ada usulan belum divalidasi Supervisor (disertai dialog konfirmasi dan pencatatan <strong>Audit Trail</strong> khusus). Supervisor tetap dapat menyusul memvalidasi usulan setelahnya.</li>
+                                <li>Anda dapat mengembalikan ke <strong>Mode Ketat</strong> kapan saja begitu masa kebijakan sementara selesai.</li>
+                            </ul>
+                        </div>
+
+                        <!-- Toggle Box -->
+                        <div class="p-5 rounded-2xl {{ $allowPaguWithoutValidation ? 'bg-amber-50/70 border-2 border-amber-200' : 'bg-gray-50 border border-gray-200' }} text-center flex flex-col items-center justify-center space-y-4">
+                            <div class="text-3xl">
+                                {{ $allowPaguWithoutValidation ? '🔓' : '🔒' }}
+                            </div>
+                            <div>
+                                <div class="text-xs font-bold uppercase tracking-wider text-gray-500">Status Saat Ini</div>
+                                <div class="text-lg font-extrabold {{ $allowPaguWithoutValidation ? 'text-amber-800' : 'text-slate-800' }}">
+                                    {{ $allowPaguWithoutValidation ? 'Mode Fleksibel Aktif' : 'Wajib Validasi Supervisor' }}
+                                </div>
+                            </div>
+
+                            <form action="{{ route('admin.settings.update') }}" method="POST"
+                                onsubmit="return confirm('{{ $allowPaguWithoutValidation ? 'Anda akan MENGEMBALIKAN sistem ke Mode Ketat (wajib validasi Supervisor sebelum menetapkan Pagu). Lanjutkan?' : 'PERHATIAN: Anda akan MENGAKTIFKAN Mode Fleksibel sehingga Administrator dapat menetapkan Pagu meskipun Supervisor belum memvalidasi usulan. Setiap penetapan bypass akan dicatat di Audit Trail. Lanjutkan?' }}');">
+                                @csrf
+                                <input type="hidden" name="allow_pagu_without_supervisor_validation" value="{{ $allowPaguWithoutValidation ? '0' : '1' }}">
+
+                                @if($allowPaguWithoutValidation)
+                                    <button type="submit"
+                                        class="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm rounded-xl shadow-md transition transform active:scale-95 cursor-pointer">
+                                        🔒 Kembalikan ke Mode Ketat
+                                    </button>
+                                @else
+                                    <button type="submit"
+                                        class="inline-flex items-center gap-2 px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm rounded-xl shadow-md transition transform active:scale-95 cursor-pointer">
+                                        🔓 Aktifkan Mode Fleksibel
+                                    </button>
+                                @endif
+                            </form>
+                        </div>
+                    </div>
+
+                    @if($allowPaguWithoutValidation)
+                        <div class="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
+                            <span class="text-amber-600 text-lg">⚠️</span>
+                            <div class="text-xs text-amber-800 leading-relaxed">
+                                <strong>Mode Kebijakan Sementara Aktif:</strong> Administrator saat ini dapat menetapkan Pagu meskipun masih ada usulan Operator yang belum divalidasi Supervisor. Seluruh tindakan penetapan dalam kondisi tersebut dicatat secara rinci di <a href="{{ route('admin.logs.index') }}" class="underline font-bold text-amber-900">Log Aktivitas</a>. Segera kembalikan ke <em>Mode Ketat</em> apabila kebijakan sementara ini sudah tidak diperlukan.
+                            </div>
+                        </div>
+                    @endif
+                </div>
+            </div>
+
             <!-- Activity Log Card -->
             <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
                 <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">

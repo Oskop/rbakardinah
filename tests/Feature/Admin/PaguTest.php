@@ -2,13 +2,16 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\ActivityLog;
 use App\Models\User;
 use App\Models\Unit;
 use App\Models\RbaPeriod;
 use App\Models\RbaHeader;
 use App\Models\AccountCode;
+use App\Models\RbaAccountPagu;
 use App\Models\RbaSubmission;
 use App\Models\RbaDetail;
+use App\Models\SystemSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -370,5 +373,123 @@ class PaguTest extends TestCase
             'success' => false
         ]);
         $this->assertStringContainsString('Unvalidated Detail Item', $response->json('message'));
+    }
+
+    public function test_admin_can_set_pagu_without_supervisor_validation_when_flexible_mode_enabled_and_logs_audit()
+    {
+        $submission = RbaSubmission::create([
+            'rba_header_id' => $this->header->id,
+            'unit_id' => $this->operator->unit_id,
+            'status_submission' => 'Submitted',
+            'background' => 'Testing Bypass Mode',
+        ]);
+
+        RbaDetail::create([
+            'rba_submission_id' => $submission->id,
+            'account_code_id' => $this->accountCode->id,
+            'description' => 'Usulan Belum Divalidasi Supervisor',
+            'volume' => 2,
+            'satuan' => 'Unit',
+            'harga_satuan' => 500000,
+            'nominal_request' => 1000000,
+            'is_submitted' => true,
+            'is_validated' => false,
+            'created_by' => $this->operator->id,
+        ]);
+
+        // Default Mode Ketat -> tetap ditolak
+        $this->assertFalse(SystemSetting::isPaguWithoutSupervisorValidationAllowed());
+        $this->actingAs($this->admin)
+            ->postJson(route('admin.headers.pagu.store', $this->header), [
+                'account_code_id' => $this->accountCode->id,
+                'nominal_pagu' => 900000,
+            ])
+            ->assertStatus(422);
+
+        // Aktifkan Mode Fleksibel -> Web POST berhasil & tercatat di ActivityLog
+        SystemSetting::set('allow_pagu_without_supervisor_validation', true, $this->admin->id);
+
+        $webResp = $this->actingAs($this->admin)
+            ->post(route('admin.headers.pagu.store', $this->header), [
+                'account_code_id' => $this->accountCode->id,
+                'nominal_pagu' => 900000,
+            ]);
+
+        $webResp->assertSessionHas('success', fn ($msg) => str_contains((string) $msg, 'Mode Fleksibel'));
+        $this->assertDatabaseHas('rba_account_pagus', [
+            'rba_header_id' => $this->header->id,
+            'account_code_id' => $this->accountCode->id,
+            'nominal_pagu' => 900000,
+        ]);
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $this->admin->id,
+            'action' => 'pagu_bypass_validation',
+            'model_type' => RbaAccountPagu::class,
+        ]);
+
+        // AJAX POST di Mode Fleksibel juga berhasil dengan bypassed_unvalidated_count = 1
+        $ajaxResp = $this->actingAs($this->admin)
+            ->postJson(route('admin.headers.pagu.store', $this->header), [
+                'account_code_id' => $this->accountCode->id,
+                'nominal_pagu' => 850000,
+            ]);
+
+        $ajaxResp->assertOk()
+            ->assertJson([
+                'success' => true,
+                'data' => [
+                    'account_code_id' => $this->accountCode->id,
+                    'nominal_pagu' => 850000,
+                    'bypassed_unvalidated_count' => 1,
+                ],
+            ]);
+
+        // Kembalikan ke Mode Ketat -> kembali ditolak 422
+        SystemSetting::set('allow_pagu_without_supervisor_validation', false, $this->admin->id);
+        $this->actingAs($this->admin)
+            ->postJson(route('admin.headers.pagu.store', $this->header), [
+                'account_code_id' => $this->accountCode->id,
+                'nominal_pagu' => 800000,
+            ])
+            ->assertStatus(422);
+    }
+
+    public function test_pagu_index_renders_mode_banner_and_quick_toggle_for_strict_and_flexible_modes()
+    {
+        $submission = RbaSubmission::create([
+            'rba_header_id' => $this->header->id,
+            'unit_id' => $this->operator->unit_id,
+            'status_submission' => 'Submitted',
+            'background' => 'Testing Banner UI',
+        ]);
+
+        RbaDetail::create([
+            'rba_submission_id' => $submission->id,
+            'account_code_id' => $this->accountCode->id,
+            'description' => 'Item Menunggu Validasi',
+            'volume' => 1,
+            'satuan' => 'Pkt',
+            'harga_satuan' => 250000,
+            'nominal_request' => 250000,
+            'is_submitted' => true,
+            'is_validated' => false,
+            'created_by' => $this->operator->id,
+        ]);
+
+        // Mode Ketat
+        SystemSetting::set('allow_pagu_without_supervisor_validation', false, $this->admin->id);
+        $strictPage = $this->actingAs($this->admin)->get(route('admin.headers.pagu.index', $this->header));
+        $strictPage->assertOk()
+            ->assertSee('Mode Ketat Aktif:')
+            ->assertSee('Aktifkan Mode Fleksibel')
+            ->assertSee('Butuh validasi supervisor sebelum simpan');
+
+        // Mode Fleksibel
+        SystemSetting::set('allow_pagu_without_supervisor_validation', true, $this->admin->id);
+        $flexPage = $this->actingAs($this->admin)->get(route('admin.headers.pagu.index', $this->header));
+        $flexPage->assertOk()
+            ->assertSee('Mode Fleksibel Aktif')
+            ->assertSee('Kembalikan ke Mode Ketat')
+            ->assertSee('Mode fleksibel aktif — dapat ditetapkan meski ada 1 usulan belum divalidasi');
     }
 }
