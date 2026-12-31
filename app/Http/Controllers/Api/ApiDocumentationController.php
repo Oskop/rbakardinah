@@ -31,6 +31,14 @@ class ApiDocumentationController extends Controller
     public function openapi(): JsonResponse
     {
         $serverUrl = url('/api/v1');
+        $innovationFeatureName = config('innovations.feature_name', 'Bank Inovasi');
+        $innovationApiRequireKey = (bool) config('innovations.api_require_key', true);
+        $innovationSecurity = $innovationApiRequireKey
+            ? [
+                ['BearerAuth' => []],
+                ['ApiKeyAuth' => []],
+            ]
+            : [];
 
         $markdownDescription = <<<'MARKDOWN'
 # Panduan Integrasi REST API - Endpoint Pagu RBA RSUD Kardinah
@@ -162,6 +170,10 @@ MARKDOWN;
                 [
                     'name' => 'Pagu Anggaran',
                     'description' => 'Operasi data pagu belanja anggaran Rencana Bisnis dan Anggaran (RBA)',
+                ],
+                [
+                    'name' => $innovationFeatureName,
+                    'description' => "Katalog {$innovationFeatureName} RSUD Kardinah yang telah dipublikasikan untuk website publik & integrasi eksternal",
                 ],
                 [
                     'name' => 'Sistem & Utilitas',
@@ -494,6 +506,140 @@ MARKDOWN;
                                         ],
                                     ],
                                 ],
+                            ],
+                        ],
+                    ],
+                ],
+                '/innovations' => [
+                    'get' => [
+                        'tags' => [$innovationFeatureName],
+                        'summary' => "Ambil Daftar {$innovationFeatureName} Terpublikasi",
+                        'description' => "Mengembalikan daftar inovasi RSUD Kardinah yang berstatus dipublikasikan (is_published = true), lengkap dengan URL logo, banner, galeri, item kerjasama/integrasi, serta dokumen PDF publik yang terhubung secara M:N. Inovasi berstatus Draft tidak pernah dikembalikan oleh endpoint ini.",
+                        'operationId' => 'getInnovationsList',
+                        'security' => $innovationSecurity,
+                        'parameters' => [
+                            [
+                                'name' => 'q',
+                                'in' => 'query',
+                                'description' => 'Pencarian kata kunci pada judul, nama singkat, ringkasan, penjelasan, atau PIC',
+                                'required' => false,
+                                'schema' => ['type' => 'string', 'example' => 'SIGITA'],
+                            ],
+                            [
+                                'name' => 'type',
+                                'in' => 'query',
+                                'description' => 'Filter bentuk inovasi (Aplikasi, Tata Kelola, Pelayanan, Lainnya)',
+                                'required' => false,
+                                'schema' => ['type' => 'string', 'example' => 'Aplikasi'],
+                            ],
+                            [
+                                'name' => 'year',
+                                'in' => 'query',
+                                'description' => 'Filter tahun peluncuran 4 digit (memanfaatkan indeks prefix ISO-8601 pada launch_date)',
+                                'required' => false,
+                                'schema' => ['type' => 'integer', 'example' => 2026],
+                            ],
+                            [
+                                'name' => 'status',
+                                'in' => 'query',
+                                'description' => 'Filter status operasional (aktif, manual, pengembangan, nonaktif)',
+                                'required' => false,
+                                'schema' => ['type' => 'string', 'example' => 'aktif'],
+                            ],
+                            [
+                                'name' => 'featured',
+                                'in' => 'query',
+                                'description' => 'Jika true/1, hanya menampilkan inovasi unggulan',
+                                'required' => false,
+                                'schema' => ['type' => 'boolean', 'example' => true],
+                            ],
+                            [
+                                'name' => 'per_page',
+                                'in' => 'query',
+                                'description' => 'Jumlah data per halaman (default: 20, maksimum: 100)',
+                                'required' => false,
+                                'schema' => ['type' => 'integer', 'default' => 20],
+                            ],
+                            [
+                                'name' => 'all',
+                                'in' => 'query',
+                                'description' => 'Jika true/1, mengembalikan seluruh inovasi terpublikasi tanpa pagination',
+                                'required' => false,
+                                'schema' => ['type' => 'boolean', 'default' => false],
+                            ],
+                        ],
+                        'responses' => [
+                            '200' => [
+                                'description' => "Daftar {$innovationFeatureName} terpublikasi berhasil diambil.",
+                                'content' => [
+                                    'application/json' => [
+                                        'example' => [
+                                            'success' => true,
+                                            'message' => "Data {$innovationFeatureName} berhasil diambil.",
+                                            'meta' => [
+                                                'feature_name' => $innovationFeatureName,
+                                                'total_records' => 1,
+                                                'available_years' => [2026, 2025, 2022],
+                                            ],
+                                            'data' => [
+                                                [
+                                                    'id' => 1,
+                                                    'slug' => 'sigita-sehati',
+                                                    'title' => 'SIGITA SEHATI (Sistem Digitalisasi Pelayanan Kesehatan Terintegrasi)',
+                                                    'short_name' => 'SIGITA SEHATI',
+                                                    'innovation_type' => 'Aplikasi',
+                                                    'launch_date' => '2026-04-30',
+                                                    'launch_year' => 2026,
+                                                    'launch_precision' => 'day',
+                                                    'launch_date_display' => '30 April 2026',
+                                                    'operational_status' => 'aktif',
+                                                    'pic_name' => 'PDE',
+                                                    'issues' => null,
+                                                    'media' => [
+                                                        'logo_url' => url('/storage/innovations/1/logo/sample.png'),
+                                                        'banner_url' => url('/storage/innovations/1/banner/sample.jpg'),
+                                                        'gallery' => [],
+                                                    ],
+                                                    'collaborations' => [
+                                                        [
+                                                            'id' => 1,
+                                                            'collaboration_type' => 'integrasi',
+                                                            'title' => 'Integrasi dengan VClaim BPJS',
+                                                            'partner_name' => 'BPJS Kesehatan',
+                                                            'documents' => [],
+                                                        ],
+                                                    ],
+                                                ],
+                                            ],
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                '/innovations/{slug}' => [
+                    'get' => [
+                        'tags' => [$innovationFeatureName],
+                        'summary' => "Ambil Detail 1 {$innovationFeatureName} Terpublikasi",
+                        'description' => 'Mengambil detail lengkap 1 inovasi berdasarkan slug. Mengembalikan 404 apabila inovasi tidak ditemukan atau masih berstatus Draft.',
+                        'operationId' => 'getInnovationDetail',
+                        'security' => $innovationSecurity,
+                        'parameters' => [
+                            [
+                                'name' => 'slug',
+                                'in' => 'path',
+                                'description' => 'Slug unik inovasi (contoh: sigita-sehati)',
+                                'required' => true,
+                                'schema' => ['type' => 'string', 'example' => 'sigita-sehati'],
+                            ],
+                        ],
+                        'responses' => [
+                            '200' => [
+                                'description' => 'Detail inovasi berhasil diambil.',
+                            ],
+                            '404' => [
+                                'description' => 'Inovasi tidak ditemukan atau belum dipublikasikan.',
                             ],
                         ],
                     ],

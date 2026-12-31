@@ -9,9 +9,9 @@
             <option value="risk_manage">🛡️ Input Manajemen Risiko</option>
             <option value="pic_and_risk">⭐ PIC RBA + Manajemen Risiko</option>
         </optgroup>
-        @if(!empty(\App\Models\User::DELEGATABLE_MENUS))
+        @if(!empty(\App\Models\User::delegatableMenus()))
             <optgroup label="Menu Delegasi Tambahan">
-                @foreach(\App\Models\User::DELEGATABLE_MENUS as $menuKey => $menu)
+                @foreach(\App\Models\User::delegatableMenus() as $menuKey => $menu)
                     <option value="delegated:{{ $menuKey }}">{{ $menu['icon'] }} {{ $menu['label'] }}</option>
                 @endforeach
             </optgroup>

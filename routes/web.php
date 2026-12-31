@@ -106,6 +106,22 @@ Route::middleware(['auth', 'menu_permission:master_barangs'])->prefix('admin')->
     Route::resource('master-barangs', \App\Http\Controllers\Admin\MasterBarangController::class);
 });
 
+// Menu Delegasi: Bank Inovasi (Dapat diakses Administrator atau User yang didelegasikan izin 'innovations_manage')
+Route::middleware(['auth', 'menu_permission:innovations_manage'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('innovations/export-csv', [\App\Http\Controllers\Admin\InnovationController::class, 'exportCsv'])->name('innovations.export-csv');
+    Route::post('innovations/{innovation}/toggle-publish', [\App\Http\Controllers\Admin\InnovationController::class, 'togglePublish'])->name('innovations.toggle-publish');
+    Route::post('innovations/{innovation}/toggle-featured', [\App\Http\Controllers\Admin\InnovationController::class, 'toggleFeatured'])->name('innovations.toggle-featured');
+    Route::get('innovations/{innovation}/documents/{document}/download', [\App\Http\Controllers\Admin\InnovationController::class, 'downloadDocument'])->name('innovations.documents.download');
+    Route::resource('innovations', \App\Http\Controllers\Admin\InnovationController::class);
+});
+
+// Katalog Publik Bank Inovasi (Tanpa Login — Hanya data dengan is_published = true)
+Route::prefix('inovasi')->name('innovations.public.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\General\PublicInnovationController::class, 'index'])->name('index');
+    Route::get('/{slug}', [\App\Http\Controllers\General\PublicInnovationController::class, 'show'])->name('show');
+    Route::get('/{slug}/documents/{document}', [\App\Http\Controllers\General\PublicInnovationController::class, 'downloadDocument'])->name('documents.download');
+});
+
 // Public Documentation Reader Routes (No Login Required)
 Route::get('documentation', [\App\Http\Controllers\General\DocumentationController::class, 'index'])->name('documentation.index');
 Route::get('documentation/pdf/preview/{version}', [\App\Http\Controllers\General\DocumentationController::class, 'previewPdf'])->name('documentation.pdf.preview');

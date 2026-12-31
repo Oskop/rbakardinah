@@ -125,7 +125,7 @@
                             </p>
 
                             <div class="grid grid-cols-1 gap-3 pt-1">
-                                @foreach(\App\Models\User::DELEGATABLE_MENUS as $key => $menu)
+                                @foreach(\App\Models\User::delegatableMenus() as $key => $menu)
                                     <label class="flex items-start p-3 bg-white border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors cursor-pointer shadow-2xs">
                                         <input type="checkbox" name="menu_permissions[]" value="{{ $key }}"
                                             {{ in_array($key, old('menu_permissions', [])) ? 'checked' : '' }}

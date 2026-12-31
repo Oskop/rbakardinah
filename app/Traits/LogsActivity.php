@@ -213,6 +213,16 @@ trait LogsActivity
             return "{$actor} {$actionVerb} mapping rekening ke {$subUnitName}{$tahun}";
         }
 
+        if ($modelName === 'Innovation') {
+            $featureName = config('innovations.feature_name', 'Bank Inovasi');
+            $title = $model->title ?? ($model->getOriginal('title') ?? "#{$key}");
+            if ($action === 'updated' && isset($new['is_published'])) {
+                $pubText = $new['is_published'] ? 'mempublikasikan' : 'mengubah ke Draft';
+                return "{$actor} {$pubText} {$featureName}: \"{$title}\"";
+            }
+            return "{$actor} {$actionVerb} data {$featureName}: \"{$title}\"";
+        }
+
         return "{$actor} {$actionVerb} data {$modelName} #{$key}";
     }
 }

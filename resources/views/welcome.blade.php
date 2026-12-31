@@ -78,6 +78,11 @@
             </a>
 
             <div class="flex items-center gap-4 sm:gap-6">
+                <a href="{{ route('innovations.public.index') }}"
+                    class="text-sm font-semibold leading-6 text-slate-700 hover:text-indigo-600 transition-colors flex items-center gap-1.5">
+                    <span>{{ config('innovations.menu_icon', '💡') }}</span>
+                    <span>{{ config('innovations.feature_name', 'Bank Inovasi') }}</span>
+                </a>
                 <a href="{{ route('documentation.index') }}"
                     class="text-sm font-semibold leading-6 text-slate-700 hover:text-indigo-600 transition-colors flex items-center gap-1.5">
                     <span>📖</span>

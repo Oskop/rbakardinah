@@ -63,7 +63,31 @@ class User extends Authenticatable
             'route' => 'risk-management.index',
             'description' => 'Memantau Kertas Kerja & Log Kejadian Manajemen Risiko lintas seluruh Unit/Sub-Unit RSUD (Read-Only)',
         ],
+        'innovations_manage' => [
+            'label' => 'Bank Inovasi',
+            'icon' => '💡',
+            'route' => 'admin.innovations.index',
+            'description' => 'Pengelolaan data inovasi RSUD, media gambar website publik, publikasi katalog, serta pustaka PDF kerjasama/integrasi',
+        ],
     ];
+
+    /**
+     * Ambil seluruh daftar menu delegasi dengan label dinamis dari konfigurasi aplikasi.
+     */
+    public static function delegatableMenus(): array
+    {
+        $menus = self::DELEGATABLE_MENUS;
+
+        if (isset($menus['innovations_manage'])) {
+            $featureName = (string) config('innovations.feature_name', $menus['innovations_manage']['label']);
+            $menuIcon = (string) config('innovations.menu_icon', $menus['innovations_manage']['icon']);
+            $menus['innovations_manage']['label'] = $featureName;
+            $menus['innovations_manage']['icon'] = $menuIcon;
+            $menus['innovations_manage']['description'] = "Pengelolaan data {$featureName}, media gambar website publik, status publikasi, serta pustaka PDF kerjasama/integrasi";
+        }
+
+        return $menus;
+    }
 
     /**
      * The attributes that should be hidden for serialization.
@@ -204,12 +228,14 @@ class User extends Authenticatable
      */
     public function getDelegatedMenus(): array
     {
+        $menus = self::delegatableMenus();
+
         if ($this->role === 'Administrator') {
-            return self::DELEGATABLE_MENUS;
+            return $menus;
         }
 
         $permissions = $this->menu_permissions ?? [];
-        return array_filter(self::DELEGATABLE_MENUS, function ($key) use ($permissions) {
+        return array_filter($menus, function ($key) use ($permissions) {
             return in_array($key, $permissions, true);
         }, ARRAY_FILTER_USE_KEY);
     }
